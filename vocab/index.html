@@ -866,7 +866,7 @@ body.celeste-route-background::before{
   position:fixed;
   inset:0;
   pointer-events:none;
-  background:#c4cba8 url("/vocab/assets/celeste-wildlands.jpg") center 52% / cover no-repeat;
+  background:#c4cba8 var(--celeste-route-image) center 52% / cover no-repeat;
 }
 body.celeste-route-background #app{position:relative;}
 body.celeste-route-background .celeste-hero{box-shadow:0 6px 24px #27341f30;}
@@ -902,6 +902,8 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .celeste-preview{padding:10px;font-size:32px;border-radius:12px;background:#e2f5ec;margin-bottom:8px;}
 .celeste-preview[data-preview="sunset"]{background:#ffeae0;}
 .celeste-preview[data-preview="ocean"]{background:#e7e9ff;}
+.celeste-preview.celeste-landscape{padding:0;overflow:hidden;}
+.celeste-landscape img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:center 52%;}
 #app[data-celeste-skin="wild"]{
   --route:#355d31;
   --route-light:#f1e7c9;
@@ -2908,7 +2910,13 @@ function render(){
   const app = document.getElementById('app');
   app.innerHTML = '';
   if(CELESTE_PRACTICE && celeste) app.dataset.celesteSkin = celeste.skin;
-  if(CELESTE_PRACTICE) document.body.classList.toggle('celeste-route-background', state.screen === 'celestePath');
+  if(CELESTE_PRACTICE){
+    const showBackdrop = state.screen === 'celestePath';
+    document.body.classList.toggle('celeste-route-background', showBackdrop);
+    if(showBackdrop){
+      document.body.style.setProperty('--celeste-route-image', `url("${celesteWorn('skin').image}")`);
+    }else document.body.style.removeProperty('--celeste-route-image');
+  }
   if(!CELESTE_PRACTICE && state.profile && STUDENT_SCREENS.includes(state.screen)) app.appendChild(renderTopbar());
 
   let el;
@@ -8038,10 +8046,10 @@ function renderImportBook(){
 const CELESTE_SAVE = 'nelc_celeste_path_v1';
 const CELESTE_COINS = { recog:5, pick:5, audio:10, cn:10, sent:15, skip:15 };
 const CELESTE_SKINS = [
-  { id:'default', name:'森林', icon:'🌿', price:0 },
-  { id:'sunset', name:'落日', icon:'🌅', price:30 },
-  { id:'ocean', name:'星海', icon:'🌌', price:55 },
-  { id:'wild', name:'荒野勇者', icon:'🛡️', price:45 }
+  { id:'default', name:'森林', icon:'🌿', price:0, image:'/vocab/assets/celeste-forest.jpg' },
+  { id:'sunset', name:'落日', icon:'🌅', price:30, image:'/vocab/assets/celeste-sunset.jpg' },
+  { id:'ocean', name:'星海', icon:'🌌', price:55, image:'/vocab/assets/celeste-ocean.jpg' },
+  { id:'wild', name:'荒野勇者', icon:'🛡️', price:45, image:'/vocab/assets/celeste-wildlands.jpg' }
 ];
 const CELESTE_CATALOG = [
   { slot:'skin', label:'皮肤', items:CELESTE_SKINS },
@@ -8301,7 +8309,11 @@ function renderCelesteShop(){
       const selected = celesteWorn(slot).id === item.id;
       const owned = isOwned(item);
       return `<div class="card celeste-stage">
-        <div class="celeste-preview" data-preview="${skinSlot ? item.id : ''}" aria-hidden="true">${item.icon || '·'}</div>
+        ${skinSlot
+          ? `<div class="celeste-preview celeste-landscape" data-preview="${item.id}">
+              <img src="${item.image}" alt="" loading="lazy" decoding="async">
+            </div>`
+          : `<div class="celeste-preview" aria-hidden="true">${item.icon || '·'}</div>`}
         <h2>${item.name}</h2>
         <button class="btn btn-outline" data-item="${item.id}" ${skinSlot ? `data-skin="${item.id}"` : ''}
           ${selected || (!owned && celeste.coins<item.price)?'disabled':''}>
