@@ -861,6 +861,18 @@ if(!CELESTE_PRACTICE) document.write(`<link rel="preconnect" href="https://fonts
     .teacher-row-stats{ font-size:12px; gap:8px; }
   }
 
+body.celeste-route-background::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  background:#c4cba8 var(--celeste-route-image) center 52% / cover no-repeat;
+}
+body.celeste-route-background #app{position:relative;}
+body.celeste-route-background .celeste-hero{box-shadow:0 6px 24px #27341f30;}
+body.celeste-route-background .celeste-track::before{border-color:#fff2ca;}
+body.celeste-route-background .celeste-track button{box-shadow:0 2px 8px #27341f26;}
+body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 var(--route);}
 #app[data-celeste-skin]{--route:#16664f;--route-light:#e2f5ec;--route-ink:#174a3d;}
 #app[data-celeste-skin="sunset"]{--route:#a93e31;--route-light:#ffeae0;--route-ink:#783329;}
 #app[data-celeste-skin="ocean"]{--route:#4252a3;--route-light:#e7e9ff;--route-ink:#323d82;}
@@ -890,6 +902,42 @@ if(!CELESTE_PRACTICE) document.write(`<link rel="preconnect" href="https://fonts
 .celeste-preview{padding:10px;font-size:32px;border-radius:12px;background:#e2f5ec;margin-bottom:8px;}
 .celeste-preview[data-preview="sunset"]{background:#ffeae0;}
 .celeste-preview[data-preview="ocean"]{background:#e7e9ff;}
+.celeste-preview.celeste-landscape{padding:0;overflow:hidden;}
+.celeste-landscape img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:center 52%;}
+#app[data-celeste-skin="wild"]{
+  --route:#355d31;
+  --route-light:#f1e7c9;
+  --route-ink:#293d26;
+}
+#app[data-celeste-skin="wild"] .celeste-hero,
+.celeste-preview[data-preview="wild"]{
+  background-color:#e8ddb8;
+  background-image:repeating-radial-gradient(ellipse at 100% 100%,transparent 0 12px,#8a6b381a 13px 14px,transparent 15px 22px);
+  border:1px solid #94703a;
+  box-shadow:inset 0 0 0 3px #fcf3da;
+}
+#app[data-celeste-skin="wild"] .celeste-track::before{border-color:#a98146;}
+#app[data-celeste-skin="wild"] .current .celeste-medal,
+#app[data-celeste-skin="wild"] .lit .celeste-medal{box-shadow:inset 0 0 0 2px #d8b769;}
+
+
+
+.celeste-avatar{position:relative;isolation:isolate;display:grid;justify-items:center;gap:4px;
+  width:max-content;min-width:120px;padding:8px 18px;margin:10px 0;border-radius:18px;
+  color:var(--route-ink);background:var(--route-light);border:1px solid var(--route);}
+.celeste-figure{position:relative;width:80px;height:68px;text-align:center;}
+.celeste-character{font-size:48px;line-height:1.2;}
+.celeste-clothes,.celeste-gear{position:absolute;font-size:23px;line-height:1;bottom:0;}
+.celeste-clothes{left:28px;}
+.celeste-gear{right:-5px;}
+.celeste-mount{font-size:33px;line-height:1;margin-top:-13px;}
+.celeste-categories{margin:16px 0 4px;gap:6px;}
+.celeste-categories [aria-pressed="true"]{background:var(--route);border-color:var(--route);color:white;}
+.celeste-figure[data-motion="bounce"]{animation:celeste-bounce 1.35s ease-in-out infinite;}
+.celeste-figure[data-motion="sway"]{animation:celeste-sway 1.8s ease-in-out infinite;}
+@keyframes celeste-bounce{50%{transform:translateY(-8px);}}
+@keyframes celeste-sway{25%{transform:rotate(-8deg);}75%{transform:rotate(8deg);}}
+@media(prefers-reduced-motion:reduce){.celeste-figure[data-motion]{animation:none;}}
 
 </style>
 </head>
@@ -2862,6 +2910,13 @@ function render(){
   const app = document.getElementById('app');
   app.innerHTML = '';
   if(CELESTE_PRACTICE && celeste) app.dataset.celesteSkin = celeste.skin;
+  if(CELESTE_PRACTICE){
+    const showBackdrop = state.screen === 'celestePath';
+    document.body.classList.toggle('celeste-route-background', showBackdrop);
+    if(showBackdrop){
+      document.body.style.setProperty('--celeste-route-image', `url("${celesteWorn('skin').image}")`);
+    }else document.body.style.removeProperty('--celeste-route-image');
+  }
   if(!CELESTE_PRACTICE && state.profile && STUDENT_SCREENS.includes(state.screen)) app.appendChild(renderTopbar());
 
   let el;
@@ -7989,23 +8044,59 @@ function renderImportBook(){
 }
 
 const CELESTE_SAVE = 'nelc_celeste_path_v1';
-const CELESTE_COINS = { recog:5, pick:5, audio:10, cn:10, sent:15 };
+const CELESTE_COINS = { recog:5, pick:5, audio:10, cn:10, sent:15, skip:15 };
 const CELESTE_SKINS = [
-  { id:'default', name:'森林', icon:'🌿', price:0 },
-  { id:'sunset', name:'落日', icon:'🌅', price:30 },
-  { id:'ocean', name:'星海', icon:'🌌', price:55 }
+  { id:'default', name:'森林', icon:'🌿', price:0, image:'/vocab/assets/celeste-forest.jpg' },
+  { id:'sunset', name:'落日', icon:'🌅', price:30, image:'/vocab/assets/celeste-sunset.jpg' },
+  { id:'ocean', name:'星海', icon:'🌌', price:55, image:'/vocab/assets/celeste-ocean.jpg' },
+  { id:'wild', name:'荒野勇者', icon:'🛡️', price:45, image:'/vocab/assets/celeste-wildlands.jpg' }
 ];
+const CELESTE_CATALOG = [
+  { slot:'skin', label:'皮肤', items:CELESTE_SKINS },
+  { slot:'character', label:'人物', items:[
+    { id:'explorer', name:'小小探险家', icon:'🧑‍🌾', price:0 },
+    { id:'ranger', name:'森林游侠', icon:'🧝', price:20 },
+    { id:'knight', name:'王冠骑士', icon:'🤴', price:45 },
+    { id:'mage', name:'星光法师', icon:'🧙', price:75 }
+  ] },
+  { slot:'gear', label:'装备', items:[
+    { id:'none', name:'空手', icon:'', price:0 },
+    { id:'compass', name:'旅行罗盘', icon:'🧭', price:15 },
+    { id:'shield', name:'古金圆盾', icon:'🛡️', price:30 }
+  ] },
+  { slot:'clothes', label:'衣服', items:[
+    { id:'none', name:'基本装', icon:'', price:0 },
+    { id:'scarf', name:'旅人围巾', icon:'🧣', price:15 },
+    { id:'cloak', name:'冒险披风', icon:'🧥', price:25 }
+  ] },
+  { slot:'motion', label:'动画', items:[
+    { id:'none', name:'静止', icon:'', price:0 },
+    { id:'bounce', name:'轻快跳跃', icon:'⬆️', price:20 },
+    { id:'sway', name:'悠闲摇摆', icon:'〰️', price:30 }
+  ] },
+  { slot:'mount', label:'坐骑', items:[
+    { id:'none', name:'步行', icon:'', price:0 },
+    { id:'pony', name:'栗色小马', icon:'🐎', price:35 },
+    { id:'dragon', name:'翡翠飞龙', icon:'🐉', price:70 }
+  ] }
+];
+const celesteDefaultOutfit = Object.fromEntries(CELESTE_CATALOG
+  .filter(category=>category.slot!=='skin')
+  .map(({ slot, items })=>[slot, items[0].id]));
+let celesteShopSlot = 'skin';
 let celeste;
 let celesteUnit = null;
 
 function readCelestePath(){
-  const fresh = { sid:'s1', bi:0, coins:0, units:{}, owned:['default'], skin:'default' };
+  const fresh = { sid:'s1', bi:0, coins:0, units:{}, owned:['default'], skin:'default',
+    outfit:{ ...celesteDefaultOutfit }, ownedExtras:[] };
   try{
     const saved = JSON.parse(localStorage.getItem(CELESTE_SAVE));
     const series = SERIES.find(s=>s.id === saved?.sid);
     if(!series?.books[saved.bi] || !Number.isSafeInteger(saved.coins) || saved.coins < 0 ||
        !saved.units || !Array.isArray(saved.owned)) return fresh;
-    return { ...fresh, ...saved };
+    return { ...fresh, ...saved, outfit:{ ...fresh.outfit, ...saved.outfit },
+      ownedExtras:Array.isArray(saved.ownedExtras) ? saved.ownedExtras : [] };
   }catch{ return fresh; }
 }
 
@@ -8027,6 +8118,30 @@ function celesteNodeLabel(ui){
   return unitTitle(celeste.sid, celeste.bi, ui);
 }
 
+function celesteWorn(slot){
+  const category = CELESTE_CATALOG.find(item=>item.slot===slot);
+  const id = slot==='skin' ? celeste.skin : celeste.outfit[slot];
+  return category.items.find(item=>item.id===id) || category.items[0];
+}
+
+function celesteAvatar(){
+  const character = celesteWorn('character');
+  const gear = celesteWorn('gear');
+  const clothes = celesteWorn('clothes');
+  const motion = celesteWorn('motion');
+  const mount = celesteWorn('mount');
+  const description = [character, clothes, gear, mount, motion].map(item=>item.name).join('、');
+  return `<div class="celeste-avatar" role="img" aria-label="${description}">
+    <div class="celeste-figure" data-motion="${motion.id}" aria-hidden="true">
+      <span class="celeste-character">${character.icon}</span>
+      ${clothes.icon ? `<span class="celeste-clothes">${clothes.icon}</span>` : ''}
+      ${gear.icon ? `<span class="celeste-gear">${gear.icon}</span>` : ''}
+    </div>
+    ${mount.icon ? `<span class="celeste-mount" aria-hidden="true">${mount.icon}</span>` : ''}
+    <strong aria-hidden="true">${character.name}</strong>
+  </div>`;
+}
+
 function renderCelestePath(){
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
@@ -8038,8 +8153,9 @@ function renderCelestePath(){
     <header class="celeste-hero">
       <div class="celeste-wallet">
         <span aria-label="${celeste.coins} 枚金币">🪙 <strong>${celeste.coins}</strong></span>
-        <button id="celesteShop" class="btn btn-outline">皮肤商城</button>
+        <button id="celesteShop" class="btn btn-outline">装扮商城</button>
       </div>
+      ${celesteAvatar()}
       <h1>Celeste 的闯关路线</h1>
       <p>先选义，再拼写。两项全对就点亮单元。</p>
       <div class="celeste-select">
@@ -8118,7 +8234,7 @@ function renderCelesteUnit(){
     </div>
     ${celesteCleared(ui)?'':`<div class="card celeste-stage">
       <h2>跳过单元</h2>
-      <p>完成本单元拼写测试，正确率达到 85% 即可解锁下一关。跳过不发金币。</p>
+      <p>完成本单元拼写测试，正确率达到 85% 即可解锁下一关。首次跳关成功得 ${CELESTE_COINS.skip} 金币。</p>
       <button class="btn btn-outline" id="celesteSkip">开始跳关测试</button>
     </div>`}`;
   wrap.querySelector('#celesteBack').onclick = returnCelestePath;
@@ -8148,7 +8264,10 @@ function finishCelesteAttempt(d){
   let message = '本次只练错词。准备好后可以重做完整关卡。';
   if(stage === 'skip'){
     const passed = finished && correct * 100 >= total * 85;
-    if(passed) progress.skip = true;
+    if(passed && !progress.skip){
+      earned = CELESTE_COINS.skip;
+      progress.skip = true;
+    }
     message = passed ? '跳关成功，下一关已解锁。' : '跳关需要至少 85% 正确率。可以练习错词后再挑战。';
   }else if(stage !== 'practice'){
     if(finished && correct === total){
@@ -8174,29 +8293,49 @@ function returnCelestePath(){
 function renderCelesteShop(){
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
+  const {slot, items} = CELESTE_CATALOG.find(category=>category.slot===celesteShopSlot);
+  const skinSlot = slot === 'skin';
+  const ownedList = skinSlot ? celeste.owned : celeste.ownedExtras;
+  const keyFor = item=>skinSlot ? item.id : slot + ':' + item.id;
+  const isOwned = item=>!item.price || ownedList.includes(keyFor(item));
   wrap.innerHTML = `
     <button class="btn-ghost" id="celesteBack">← 返回路线</button>
-    <h1>皮肤商城</h1><p>余额 <strong>${celeste.coins} 🪙</strong></p>
-    <div class="celeste-store">${CELESTE_SKINS.map(skin=>{
-      const selected = celeste.skin === skin.id;
-      const owned = celeste.owned.includes(skin.id);
+    <h1>装扮商城</h1><p>余额 <strong>${celeste.coins} 🪙</strong></p>
+    ${celesteAvatar()}
+    <div class="celeste-actions celeste-categories" aria-label="装扮类别">${CELESTE_CATALOG.map(category=>
+      `<button class="btn btn-outline" data-shop-slot="${category.slot}" aria-pressed="${category.slot===slot}">${category.label}</button>`
+    ).join('')}</div>
+    <div class="celeste-store">${items.map(item=>{
+      const selected = celesteWorn(slot).id === item.id;
+      const owned = isOwned(item);
       return `<div class="card celeste-stage">
-        <div class="celeste-preview" data-preview="${skin.id}" aria-hidden="true">${skin.icon}</div>
-        <h2>${skin.name}</h2>
-        <button class="btn btn-outline" data-skin="${skin.id}" ${selected || (!owned && celeste.coins<skin.price)?'disabled':''}>
-          ${selected?'使用中':owned?'使用':`购买 · ${skin.price} 🪙`}
+        ${skinSlot
+          ? `<div class="celeste-preview celeste-landscape" data-preview="${item.id}">
+              <img src="${item.image}" alt="" loading="lazy" decoding="async">
+            </div>`
+          : `<div class="celeste-preview" aria-hidden="true">${item.icon || '·'}</div>`}
+        <h2>${item.name}</h2>
+        <button class="btn btn-outline" data-item="${item.id}" ${skinSlot ? `data-skin="${item.id}"` : ''}
+          ${selected || (!owned && celeste.coins<item.price)?'disabled':''}>
+          ${selected?'使用中':owned?'使用':`购买 · ${item.price} 🪙`}
         </button>
       </div>`;
     }).join('')}</div>`;
   wrap.querySelector('#celesteBack').onclick = returnCelestePath;
-  wrap.querySelectorAll('button[data-skin]:not([disabled])').forEach(button=>button.onclick = ()=>{
-    const skin = CELESTE_SKINS.find(item=>item.id===button.dataset.skin);
-    if(!celeste.owned.includes(skin.id)){
-      if(celeste.coins<skin.price) return;
-      celeste.coins -= skin.price;
-      celeste.owned.push(skin.id);
+  wrap.querySelectorAll('[data-shop-slot]').forEach(button=>button.onclick = ()=>{
+    celesteShopSlot = button.dataset.shopSlot;
+    render();
+    document.querySelector(`[data-shop-slot="${celesteShopSlot}"]`).focus();
+  });
+  wrap.querySelectorAll('button[data-item]:not([disabled])').forEach(button=>button.onclick = ()=>{
+    const item = items.find(entry=>entry.id===button.dataset.item);
+    if(!isOwned(item)){
+      if(celeste.coins<item.price) return;
+      celeste.coins -= item.price;
+      ownedList.push(keyFor(item));
     }
-    celeste.skin = skin.id;
+    if(skinSlot) celeste.skin = item.id;
+    else celeste.outfit[slot] = item.id;
     saveCelestePath();
     render();
   });
