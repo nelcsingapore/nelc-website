@@ -861,6 +861,18 @@ if(!CELESTE_PRACTICE) document.write(`<link rel="preconnect" href="https://fonts
     .teacher-row-stats{ font-size:12px; gap:8px; }
   }
 
+body.celeste-route-background::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  background:#c4cba8 url("/vocab/assets/celeste-wildlands.jpg") center 52% / cover no-repeat;
+}
+body.celeste-route-background #app{position:relative;}
+body.celeste-route-background .celeste-hero{box-shadow:0 6px 24px #27341f30;}
+body.celeste-route-background .celeste-track::before{border-color:#fff2ca;}
+body.celeste-route-background .celeste-track button{box-shadow:0 2px 8px #27341f26;}
+body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 var(--route);}
 #app[data-celeste-skin]{--route:#16664f;--route-light:#e2f5ec;--route-ink:#174a3d;}
 #app[data-celeste-skin="sunset"]{--route:#a93e31;--route-light:#ffeae0;--route-ink:#783329;}
 #app[data-celeste-skin="ocean"]{--route:#4252a3;--route-light:#e7e9ff;--route-ink:#323d82;}
@@ -2896,6 +2908,7 @@ function render(){
   const app = document.getElementById('app');
   app.innerHTML = '';
   if(CELESTE_PRACTICE && celeste) app.dataset.celesteSkin = celeste.skin;
+  if(CELESTE_PRACTICE) document.body.classList.toggle('celeste-route-background', state.screen === 'celestePath');
   if(!CELESTE_PRACTICE && state.profile && STUDENT_SCREENS.includes(state.screen)) app.appendChild(renderTopbar());
 
   let el;
