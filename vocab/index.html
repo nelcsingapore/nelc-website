@@ -861,6 +861,36 @@ if(!CELESTE_PRACTICE) document.write(`<link rel="preconnect" href="https://fonts
     .teacher-row-stats{ font-size:12px; gap:8px; }
   }
 
+#app[data-celeste-skin]{--route:#16664f;--route-light:#e2f5ec;--route-ink:#174a3d;}
+#app[data-celeste-skin="sunset"]{--route:#a93e31;--route-light:#ffeae0;--route-ink:#783329;}
+#app[data-celeste-skin="ocean"]{--route:#4252a3;--route-light:#e7e9ff;--route-ink:#323d82;}
+.celeste{max-width:640px;margin:0 auto;padding:12px 0 36px;}
+.celeste-hero{background:var(--route-light);color:var(--route-ink);border-radius:24px;padding:22px;}
+.celeste h1{font-size:clamp(26px,6vw,44px);line-height:1.14;margin:14px 0 8px;color:var(--route-ink);}
+.celeste h2{font-size:22px;margin:0;}
+.celeste p{margin:8px 0 14px;}
+.celeste-wallet,.celeste-select,.celeste-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.celeste-wallet{justify-content:space-between;}
+.celeste-select label{display:grid;gap:4px;min-width:0;flex:1;font-size:14px;}
+.celeste-select select{width:100%;padding:8px;border:1px solid #b7c2bc;border-radius:9px;background:white;color:#23332d;font:inherit;}
+.celeste-count{font-weight:700;}
+.celeste-track{position:relative;list-style:none;margin:24px auto 0;padding:0;max-width:430px;}
+.celeste-track::before{content:"";position:absolute;top:24px;bottom:30px;left:50%;border-left:3px dashed #c8d2ce;}
+.celeste-track li{position:relative;display:flex;justify-content:center;transform:translateX(-7%);margin:0 0 12px;}
+.celeste-track li:nth-child(even){transform:translateX(7%);}
+.celeste-track button{display:flex;align-items:center;gap:12px;text-align:left;width:min(80%,320px);padding:10px;border:1px solid #d2dad7;border-radius:18px;background:white;color:#46534e;font:inherit;}
+.celeste-track button:enabled{cursor:pointer;}
+.celeste-track .current button{border:2px solid var(--route);box-shadow:0 3px 0 var(--route);}
+.celeste-track .lit button{background:var(--route-light);border-color:var(--route);color:var(--route-ink);}
+.celeste-track small{display:block;font-size:13px;}
+.celeste-medal{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:50%;background:#e4ebe8;font-weight:800;}
+.current .celeste-medal,.lit .celeste-medal{background:var(--route);color:white;}
+.celeste-stage{margin-top:12px;}
+.celeste-store{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;}
+.celeste-preview{padding:10px;font-size:32px;border-radius:12px;background:#e2f5ec;margin-bottom:8px;}
+.celeste-preview[data-preview="sunset"]{background:#ffeae0;}
+.celeste-preview[data-preview="ocean"]{background:#e7e9ff;}
+
 </style>
 </head>
 <!-- Firebase SDK (compat build, works alongside the existing plain script tag below) -->
@@ -2831,10 +2861,14 @@ const STUDENT_SCREENS = ['welcome','levelPick','vtLevel','vocabTest','vocabTestR
 function render(){
   const app = document.getElementById('app');
   app.innerHTML = '';
-  if(state.profile && STUDENT_SCREENS.includes(state.screen)) app.appendChild(renderTopbar());
+  if(CELESTE_PRACTICE && celeste) app.dataset.celesteSkin = celeste.skin;
+  if(!CELESTE_PRACTICE && state.profile && STUDENT_SCREENS.includes(state.screen)) app.appendChild(renderTopbar());
 
   let el;
   switch(state.screen){
+    case 'celestePath':    el = renderCelestePath(); break;
+    case 'celesteUnit':    el = renderCelesteUnit(); break;
+    case 'celesteShop':    el = renderCelesteShop(); break;
     case 'boot':           el = renderBoot(); break;
     case 'auth':           el = renderAuth(); break;
     case 'welcome':        el = renderWelcome(); break;
@@ -4109,7 +4143,7 @@ function renderDictSetup(){
   wrap.innerHTML = `
     <div class="session-head">
       <h2 style="margin:0;">🎧 听写练习</h2>
-      <button class="btn-ghost" id="backBtn">← 返回主页</button>
+      <button class="btn-ghost" id="backBtn">← ${CELESTE_PRACTICE ? '返回路线' : '返回主页'}</button>
     </div>
 
     <div class="card">
@@ -4205,7 +4239,7 @@ function renderDictSetup(){
     setTimeout(()=>{ if(TTS.okCount === before) toast('没听到？点右边的「声音自检」看看卡在哪。'); }, 1800);
   };
   wrap.querySelector('#soundCheck').onclick = openSoundCheck;
-  wrap.querySelector('#backBtn').onclick = ()=>{ state.screen = 'dashboard'; render(); };
+  wrap.querySelector('#backBtn').onclick = ()=>{ state.screen = CELESTE_PRACTICE ? 'celestePath' : 'dashboard'; render(); };
   wrap.querySelector('#goBtn').onclick = ()=>{
     const label = cfg.scope === 'tricky' ? '我的易错词'
                 : cfg.scope === 'learned' ? '全部学过的词'
@@ -4237,7 +4271,7 @@ function buildChoiceOptions(word, pool){
   return shuffle([...distractors, right]);
 }
 
-function startDictation(words, mode, label){
+function startDictation(words, mode, label, celesteRun){
   let list = words.filter(w=>w && w.w);
   // 例句听写只能出"例句里真的能找到这个词"的题
   if(mode === 'sent') list = list.filter(sentEligible);
@@ -4253,7 +4287,7 @@ function startDictation(words, mode, label){
       return { ...w, qmode,
                options: modeKind(qmode) === 'choice' ? buildChoiceOptions(w, pool) : null };
     }),
-    idx: 0, mode, label,
+    idx: 0, mode, label, celesteRun,
     results: [],
     startedAt: Date.now(),
     hintUsed: false, autoTimer: null
@@ -4289,6 +4323,7 @@ function renderDictRun(){
   wrap.querySelector('#quitBtn').onclick = ()=>{
     TTS.stop();
     clearTimeout(d.autoTimer);
+    if(d.celesteRun){ state.screen = 'celesteUnit'; render(); return; }
     if(d.results.length) finishDictation();
     else { state.screen = 'dictSetup'; render(); }
   };
@@ -4544,6 +4579,11 @@ function repaintProgress(){
 
 async function finishDictation(){
   const d = state.dict;
+  if(d.celesteRun){
+    TTS.stop();
+    finishCelesteAttempt(d);
+    return;
+  }
   const p = state.profile;
   const today = todayStr();
   TTS.stop();
@@ -4626,6 +4666,7 @@ function renderDictResult(){
   wrap.innerHTML = `
     <div class="card">
       ${hwBanner}
+      ${r.celesteRun ? `<p class="rec-box" role="status">${esc(r.message)}${r.earned ? ` +${r.earned} 🪙` : ''}</p>` : ''}
       <div style="text-align:center;">
         <div class="big" style="font-size:52px;">${rate>=90?'🏆':rate>=70?'👍':'💪'}</div>
         <h2 style="margin:4px 0;">听写完成</h2>
@@ -4637,7 +4678,7 @@ function renderDictResult(){
       </div>
 
       ${wrongs.length ? `
-        <h3 style="margin:24px 0 10px;">✗ 拼错的 ${wrongs.length} 个词</h3>
+        <h3 style="margin:24px 0 10px;">✗ 答错的 ${wrongs.length} 个词</h3>
         <div class="word-list">
           ${wrongs.map(x=>`
             <div class="word-row word-row-tricky">
@@ -4658,22 +4699,31 @@ function renderDictResult(){
 
       <div class="dict-result-actions">
         ${wrongs.length ? `<button class="btn btn-orange" id="retryWrong">只练这 ${wrongs.length} 个错词</button>` : ''}
-        <button class="btn btn-outline" id="again">${r.hw ? '重做这份作业' : '再来一组'}</button>
-        <button class="btn btn-primary" id="home">返回主页</button>
+        <button class="btn btn-outline" id="again">${r.celesteRun ? '返回本关' : r.hw ? '重做这份作业' : '再来一组'}</button>
+        <button class="btn btn-primary" id="home">${CELESTE_PRACTICE ? '返回路线' : '返回主页'}</button>
       </div>
     </div>`;
 
   wireSpeak(wrap);
   const rw = wrap.querySelector('#retryWrong');
   if(rw) rw.onclick = ()=>{
+    if(r.celesteRun){
+      const { ui } = r.celesteRun;
+      const pool = unitWords(celeste.sid, celeste.bi, ui);
+      const words = wrongs.map(answer=>pool.find(word=>word.w===answer.w)).filter(Boolean);
+      if(words.length) startCelesteAttempt(words, r.mode, { ui, stage:'practice' });
+      return;
+    }
     const words = wrongs.map(x=>findWord(x.w)).filter(Boolean);
     startDictation(words, state.dict.mode, `错词重练 · ${r.label}`);
   };
   wrap.querySelector('#again').onclick = ()=>{
+    if(r.celesteRun){ state.screen = 'celesteUnit'; render(); return; }
     if(r.hw && state.hw){ startHomework(state.hw); return; }   // 重做会覆盖上次的成绩
     state.screen = 'dictSetup'; render();
   };
   wrap.querySelector('#home').onclick = ()=>{
+    if(CELESTE_PRACTICE){ returnCelestePath(); return; }
     state.hw = null; state.hwSubmitState = null;
     state.screen = 'dashboard'; render();
   };
@@ -7938,15 +7988,229 @@ function renderImportBook(){
   return wrap;
 }
 
+const CELESTE_SAVE = 'nelc_celeste_path_v1';
+const CELESTE_COINS = { recog:5, pick:5, audio:10, cn:10, sent:15 };
+const CELESTE_SKINS = [
+  { id:'default', name:'森林', icon:'🌿', price:0 },
+  { id:'sunset', name:'落日', icon:'🌅', price:30 },
+  { id:'ocean', name:'星海', icon:'🌌', price:55 }
+];
+let celeste;
+let celesteUnit = null;
+
+function readCelestePath(){
+  const fresh = { sid:'s1', bi:0, coins:0, units:{}, owned:['default'], skin:'default' };
+  try{
+    const saved = JSON.parse(localStorage.getItem(CELESTE_SAVE));
+    const series = SERIES.find(s=>s.id === saved?.sid);
+    if(!series?.books[saved.bi] || !Number.isSafeInteger(saved.coins) || saved.coins < 0 ||
+       !saved.units || !Array.isArray(saved.owned)) return fresh;
+    return { ...fresh, ...saved };
+  }catch{ return fresh; }
+}
+
+function saveCelestePath(){
+  try{ localStorage.setItem(CELESTE_SAVE, JSON.stringify(celeste)); }
+  catch{ toast('当前浏览器无法保存路线进度。'); }
+}
+
+function celesteProgress(ui){
+  return celeste.units[`${celeste.sid}:${celeste.bi}:${ui}`] || {};
+}
+
+function celesteCleared(ui){
+  const progress = celesteProgress(ui);
+  return progress.skip || (progress.choice && progress.spell);
+}
+
+function celesteNodeLabel(ui){
+  return unitTitle(celeste.sid, celeste.bi, ui);
+}
+
+function renderCelestePath(){
+  const wrap = document.createElement('section');
+  wrap.className = 'celeste';
+  const series = getSeries(celeste.sid);
+  const book = series.books[celeste.bi];
+  const next = book.units.findIndex((_,ui)=>!celesteCleared(ui));
+  const completed = book.units.filter((_,ui)=>celesteCleared(ui)).length;
+  wrap.innerHTML = `
+    <header class="celeste-hero">
+      <div class="celeste-wallet">
+        <span aria-label="${celeste.coins} 枚金币">🪙 <strong>${celeste.coins}</strong></span>
+        <button id="celesteShop" class="btn btn-outline">皮肤商城</button>
+      </div>
+      <h1>Celeste 的闯关路线</h1>
+      <p>先选义，再拼写。两项全对就点亮单元。</p>
+      <div class="celeste-select">
+        <label>词书<select id="celesteSeries">${SERIES.map(s=>
+          `<option value="${esc(s.id)}" ${s.id===series.id?'selected':''}>${esc(s.short)}</option>`).join('')}</select></label>
+        <label>册次<select id="celesteBook">${series.books.map((b,i)=>
+          `<option value="${i}" ${i===celeste.bi?'selected':''}>${esc(b.label)}</option>`).join('')}</select></label>
+      </div>
+      <button class="btn-ghost" id="celesteFree">自由听写</button>
+      <p class="celeste-count">${completed} / ${book.units.length} 个单元已点亮</p>
+    </header>
+    <ol class="celeste-track">${book.units.map((_,ui)=>{
+      const cleared = celesteCleared(ui);
+      const available = cleared || ui===next;
+      const caption = celesteProgress(ui).skip ? '已跳过' : cleared ? '已通关' : available ? '开始闯关' : '待解锁';
+      return `<li class="${cleared?'lit':available?'current':'locked'}">
+        <button data-unit="${ui}" ${available?'':'disabled'} ${ui===next?'aria-current="step"':''}>
+          <span class="celeste-medal" aria-hidden="true">${cleared?'✓':ui+1}</span>
+          <span><strong>${esc(celesteNodeLabel(ui))}</strong><small>${caption}</small></span>
+        </button>
+      </li>`;
+    }).join('')}</ol>`;
+  wrap.querySelector('#celesteFree').onclick = ()=>{
+    Object.assign(state.dictCfg, { sid:celeste.sid, bi:celeste.bi, ui:Math.max(0,next),
+      scope:'unit', mode:TTS.supported()?'audio':'cn', hint:false });
+    state.screen = 'dictSetup';
+    render();
+  };
+  wrap.querySelector('#celesteShop').onclick = ()=>{ state.screen = 'celesteShop'; render(); };
+  wrap.querySelector('#celesteSeries').onchange = e=>{
+    celeste.sid = e.target.value;
+    celeste.bi = 0;
+    saveCelestePath();
+    render();
+  };
+  wrap.querySelector('#celesteBook').onchange = e=>{
+    celeste.bi = Number(e.target.value);
+    saveCelestePath();
+    render();
+  };
+  wrap.querySelectorAll('[data-unit]:not([disabled])').forEach(button=>button.onclick = ()=>{
+    celesteUnit = Number(button.dataset.unit);
+    state.screen = 'celesteUnit';
+    render();
+  });
+  if(next > 0) requestAnimationFrame(()=>wrap.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block:'center' }));
+  return wrap;
+}
+
+function renderCelesteUnit(){
+  const wrap = document.createElement('section');
+  wrap.className = 'celeste';
+  const ui = celesteUnit;
+  const progress = celesteProgress(ui);
+  const words = unitWords(celeste.sid, celeste.bi, ui);
+  const modeButton = (mode, stage)=>{
+    const unavailable = (modeNeedsAudio(mode) && !TTS.supported()) ||
+      (mode === 'sent' && !words.some(sentEligible));
+    return `<button class="btn btn-outline" data-mode="${mode}" data-stage="${stage}"
+        ${unavailable || (stage==='spell' && !progress.choice && !progress.skip)?'disabled':''}>
+      ${DICT_MODES[mode].label} · +${progress[stage] ? 1 : CELESTE_COINS[mode]} 🪙
+    </button>`;
+  };
+  wrap.innerHTML = `
+    <button class="btn-ghost" id="celesteBack">← 返回路线</button>
+    <h1>${esc(celesteNodeLabel(ui))}</h1>
+    <div class="card celeste-stage">
+      <h2>选词义 ${progress.choice?'✓':''}</h2>
+      <p>任选一种，全对即可获得金币。</p>
+      <div class="celeste-actions">${['recog','pick'].map(m=>modeButton(m,'choice')).join('')}</div>
+    </div>
+    <div class="card celeste-stage">
+      <h2>进阶拼写 ${progress.spell?'✓':''}</h2>
+      <p>${progress.choice || progress.skip ? '任选一种，全对即可领取金币。' : '先完成选词义，解锁进阶拼写。'}</p>
+      <div class="celeste-actions">${['audio','sent','cn'].map(m=>modeButton(m,'spell')).join('')}</div>
+    </div>
+    ${celesteCleared(ui)?'':`<div class="card celeste-stage">
+      <h2>跳过单元</h2>
+      <p>完成本单元拼写测试，正确率达到 85% 即可解锁下一关。跳过不发金币。</p>
+      <button class="btn btn-outline" id="celesteSkip">开始跳关测试</button>
+    </div>`}`;
+  wrap.querySelector('#celesteBack').onclick = returnCelestePath;
+  wrap.querySelectorAll('[data-mode]:not([disabled])').forEach(button=>button.onclick = ()=>{
+    startCelesteAttempt(words, button.dataset.mode, { ui, stage:button.dataset.stage });
+  });
+  const skip = wrap.querySelector('#celesteSkip');
+  if(skip) skip.onclick = ()=>startCelesteAttempt(words, 'cn', { ui, stage:'skip' });
+  return wrap;
+}
+
+function startCelesteAttempt(words, mode, run){
+  state.dictCfg.hint = false;
+  state.dictCfg.sentCn = run.stage !== 'skip';
+  startDictation(shuffle(words.slice()), mode, celesteNodeLabel(run.ui), run);
+}
+
+function finishCelesteAttempt(d){
+  if(d.finished) return;
+  d.finished = true;
+  const { ui, stage } = d.celesteRun;
+  const finished = d.results.length === d.queue.length && d.queue.length > 0;
+  const correct = d.results.filter(result=>result.correct).length;
+  const total = d.results.length;
+  const progress = celesteProgress(ui);
+  let earned = 0;
+  let message = '本次只练错词。准备好后可以重做完整关卡。';
+  if(stage === 'skip'){
+    const passed = finished && correct * 100 >= total * 85;
+    if(passed) progress.skip = true;
+    message = passed ? '跳关成功，下一关已解锁。' : '跳关需要至少 85% 正确率。可以练习错词后再挑战。';
+  }else if(stage !== 'practice'){
+    if(finished && correct === total){
+      earned = progress[stage] ? 1 : CELESTE_COINS[d.mode];
+      progress[stage] = true;
+      message = celesteCleared(ui) ? '单元已点亮！' : '选词义通过，进阶拼写已解锁！';
+    }else message = '全对才能领奖。可以先练错词，再重做这一项。';
+  }
+  celeste.units[`${celeste.sid}:${celeste.bi}:${ui}`] = progress;
+  celeste.coins += earned;
+  saveCelestePath();
+  state.dictResult = { mode:d.mode, label:d.label, correct, total, results:d.results,
+    secs:Math.floor((Date.now()-d.startedAt)/1000), celesteRun:d.celesteRun, earned, message };
+  state.screen = 'dictResult';
+  render();
+}
+
+function returnCelestePath(){
+  state.screen = 'celestePath';
+  render();
+}
+
+function renderCelesteShop(){
+  const wrap = document.createElement('section');
+  wrap.className = 'celeste';
+  wrap.innerHTML = `
+    <button class="btn-ghost" id="celesteBack">← 返回路线</button>
+    <h1>皮肤商城</h1><p>余额 <strong>${celeste.coins} 🪙</strong></p>
+    <div class="celeste-store">${CELESTE_SKINS.map(skin=>{
+      const selected = celeste.skin === skin.id;
+      const owned = celeste.owned.includes(skin.id);
+      return `<div class="card celeste-stage">
+        <div class="celeste-preview" data-preview="${skin.id}" aria-hidden="true">${skin.icon}</div>
+        <h2>${skin.name}</h2>
+        <button class="btn btn-outline" data-skin="${skin.id}" ${selected || (!owned && celeste.coins<skin.price)?'disabled':''}>
+          ${selected?'使用中':owned?'使用':`购买 · ${skin.price} 🪙`}
+        </button>
+      </div>`;
+    }).join('')}</div>`;
+  wrap.querySelector('#celesteBack').onclick = returnCelestePath;
+  wrap.querySelectorAll('button[data-skin]:not([disabled])').forEach(button=>button.onclick = ()=>{
+    const skin = CELESTE_SKINS.find(item=>item.id===button.dataset.skin);
+    if(!celeste.owned.includes(skin.id)){
+      if(celeste.coins<skin.price) return;
+      celeste.coins -= skin.price;
+      celeste.owned.push(skin.id);
+    }
+    celeste.skin = skin.id;
+    saveCelestePath();
+    render();
+  });
+  return wrap;
+}
+
 /* =========================================================
    启动
    ========================================================= */
 (function boot(){
   if(CELESTE_PRACTICE){
     state.profile = { ...newGuestProfile(), username: 'Celeste', sid: 's1' };
-    state.dictCfg.scope = 'unit';
-    if(!TTS.supported()) state.dictCfg.mode = 'cn';
-    state.screen = 'dictSetup';
+    celeste = readCelestePath();
+    state.screen = 'celestePath';
     render();
     return;
   }
