@@ -961,6 +961,7 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .route-memory{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));}
 .route-memory [data-card]{display:grid;justify-items:center;align-content:center;gap:3px;min-height:102px;
   padding:7px;overflow-wrap:anywhere;text-align:center;background:#fff5dc;border-color:#d5bb82;}
+.route-memory [data-card],.route-memory [data-card]:hover,.route-memory [data-card]:focus-visible{color:#48351d;}
 .route-memory [data-card] span:last-child{max-width:100%;font-size:13px;}
 .route-game-card [data-card][aria-pressed="true"]{outline:3px solid #387a64;outline-offset:-3px;}
 .route-game-card [data-card][data-matched]{background:#e0efda;opacity:1;color:#355336;}
@@ -984,6 +985,16 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 @keyframes route-monster-idle{50%{transform:translateY(-5px);}}
 @keyframes route-monster-hit{25%{transform:translateX(13px) rotate(9deg) scale(.92);}65%{transform:translateX(-5px) rotate(-4deg);}}
 @media(prefers-reduced-motion:reduce){.route-art{animation:none!important;}}
+.route-books{display:grid;gap:10px;}
+.route-books[data-studied]{grid-template-columns:repeat(2,minmax(0,1fr));}
+.route-books[data-studied] .route-manual,.route-summary-book{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;padding:12px;}
+.route-books[data-studied] .route-manual img,.route-summary-book img{display:block;width:min(100%,116px);height:auto;aspect-ratio:1;object-fit:contain;}
+.route-summary-book{background:#fff9ea;border-color:#c8a870;}
+.route-summary-book .btn,.route-books[data-studied] .route-manual .btn{margin-top:8px;}
+.route-summary-table{width:100%;border-collapse:collapse;overflow-wrap:anywhere;}
+.route-summary-table th,.route-summary-table td{text-align:left;vertical-align:top;padding:9px 5px;border-bottom:1px solid #decda5;}
+.route-summary-table thead{background:#f1e6c8;color:#3e3527;}
+.route-summary-table tbody th{color:#244f47;}
 .route-manual{display:grid;grid-template-columns:clamp(76px,22vw,116px) minmax(0,1fr);align-items:center;gap:16px;}
 .route-manual img{display:block;width:100%;filter:grayscale(1);opacity:.7;}
 .route-manual[data-studied] img{filter:drop-shadow(0 0 7px #d8a044aa);opacity:1;}
@@ -2978,6 +2989,7 @@ function render(){
     case 'celestePath':    el = renderCelestePath(); break;
     case 'celesteUnit':    el = renderCelesteUnit(); break;
     case 'celesteStudy':   el = renderCelesteStudy(); break;
+    case 'celesteSummary': el = renderCelesteSummary(); break;
     case 'celesteGame':    el = renderRouteGame(); break;
     case 'celesteShop':    el = renderCelesteShop(); break;
     case 'boot':           el = renderBoot(); break;
@@ -8514,6 +8526,24 @@ function renderRouteGame(){
   return wrap;
 }
 
+function renderCelesteSummary(){
+  const wrap = document.createElement('section');
+  wrap.className = 'celeste';
+  const words = unitWords(celeste.sid, celeste.bi, celesteUnit);
+  wrap.innerHTML = `
+    <button class="btn-ghost" id="summaryBack">← 返回本关</button>
+    <h1>快速总结 · ${esc(celesteNodeLabel(celesteUnit))}</h1>
+    <div class="card route-summary-book">
+      <table class="route-summary-table">
+        <thead><tr><th scope="col">单词</th><th scope="col">词性</th><th scope="col">中文意思</th></tr></thead>
+        <tbody>${words.map(word=>`<tr><th scope="row" lang="en">${esc(word.w)}</th>
+          <td>${esc(word.pos || '—')}</td><td>${esc(word.cn || '—')}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+  wrap.querySelector('#summaryBack').onclick = ()=>{ state.screen = 'celesteUnit'; render(); };
+  return wrap;
+}
+
 function renderCelesteUnit(){
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
@@ -8536,6 +8566,7 @@ function renderCelesteUnit(){
   wrap.innerHTML = `
     <button class="btn-ghost" id="celesteBack">← 返回路线</button>
     <h1>${esc(celesteNodeLabel(ui))}</h1>
+    <div class="route-books" ${progress.studied?'data-studied':''}>
     <div class="card celeste-stage route-manual" ${progress.studied?'data-studied':''}>
       <img src="/vocab/assets/route-study-manual.png" alt="${progress.studied?'已点亮的秘籍':'未点亮的秘籍'}" width="320" height="320">
       <div>
@@ -8543,6 +8574,11 @@ function renderCelesteUnit(){
         ${progress.studied?'':`<p>本单元 ${words.length} 个单词</p>`}
         <button class="btn btn-primary" id="celesteStudy">${progress.studied?'复习单词':progress.studyCount?'继续学习':'开始学习'}</button>
       </div>
+    </div>
+    ${progress.studied ? `<div class="card celeste-stage route-summary-book">
+      <img src="/vocab/assets/route-unit-summary.png" alt="" width="320" height="320">
+      <div><h2>快速总结</h2><button class="btn btn-outline" id="celesteSummary">打开词表</button></div>
+    </div>` : ''}
     </div>
     <div class="card celeste-stage">
       <h2>闯关小游戏</h2>
@@ -8570,6 +8606,8 @@ function renderCelesteUnit(){
       <button class="btn btn-outline" id="celesteSkip">开始跳关测试</button>
     </div>`}`;
   wrap.querySelector('#celesteBack').onclick = returnCelestePath;
+  const summary = wrap.querySelector('#celesteSummary');
+  if(summary) summary.onclick = ()=>{ state.screen = 'celesteSummary'; render(); };
   wrap.querySelector('#celesteStudy').onclick = ()=>{
     celesteStudyIndex = progress.studied ? 0 : Math.min(progress.studyCount || 0, words.length - 1);
     state.screen = 'celesteStudy';
