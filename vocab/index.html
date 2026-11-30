@@ -8,7 +8,8 @@
 const practiceStudentId = new URLSearchParams(location.search).get('practice');
 const PRACTICE_STUDENTS = new Map([
   ['celeste', { name:'Celeste', saveKey:'nelc_celeste_path_v1' }],
-  ['pengyu', { name:'Pengyu', saveKey:'nelc_pengyu_path_v1' }]
+  ['pengyu', { name:'Pengyu', saveKey:'nelc_pengyu_path_v1' }],
+  ['jessie', { name:'Jessie', saveKey:'nelc_jessie_path_v1' }]
 ]);
 const PRACTICE_STUDENT = PRACTICE_STUDENTS.get(practiceStudentId);
 if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts.googleapis.com">
