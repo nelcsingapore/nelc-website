@@ -5,8 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NELC 词汇学院 · A Bigger World Through English</title>
 <script>
-const CELESTE_PRACTICE = new URLSearchParams(location.search).get('practice') === 'celeste';
-if(!CELESTE_PRACTICE) document.write(`<link rel="preconnect" href="https://fonts.googleapis.com">
+const practiceStudentId = new URLSearchParams(location.search).get('practice');
+const PRACTICE_STUDENTS = new Map([
+  ['celeste', { name:'Celeste', saveKey:'nelc_celeste_path_v1' }],
+  ['pengyu', { name:'Pengyu', saveKey:'nelc_pengyu_path_v1' }]
+]);
+const PRACTICE_STUDENT = PRACTICE_STUDENTS.get(practiceStudentId);
+if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
 `);
 </script>
@@ -943,7 +948,7 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 </head>
 <!-- Firebase SDK (compat build, works alongside the existing plain script tag below) -->
 <script>
-if(!CELESTE_PRACTICE) document.write(`<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"><\/script>
+if(!PRACTICE_STUDENT) document.write(`<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"><\/script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"><\/script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"><\/script>
 `);
@@ -975,7 +980,7 @@ const firebaseConfig = {
    项目归属 nelcsingapore@gmail.com —— 之前"Google 登录失败/unavailable"的真正原因
    是这个项目里压根没建过数据库，不是网络也不是 provider 没启用。
    万一以后后端又不可用，把这里改回 false 即可干净地退回访客模式。 */
-const ACCOUNTS_ENABLED = !CELESTE_PRACTICE;
+const ACCOUNTS_ENABLED = !PRACTICE_STUDENT;
 
 let auth = null, db = null, CLOUD_OK = false;
 let DB_OK = true;              // Firestore 单独的健康状态：Auth 通了不代表数据库也通
@@ -2346,7 +2351,7 @@ function clearOffline(uid){ try{ localStorage.removeItem(OFFLINE_KEY(uid)); }cat
 
 let dbDownWarned = false;
 async function saveProfile(p){
-  if(CELESTE_PRACTICE) return;
+  if(PRACTICE_STUDENT) return;
   if(p.isGuest){
     // 访客不碰云端，写 localStorage；无痕模式下会失败，提醒一次就够了
     if(!saveGuestProfile(p) && !guestStorageWarned){
@@ -2909,15 +2914,15 @@ const STUDENT_SCREENS = ['welcome','levelPick','vtLevel','vocabTest','vocabTestR
 function render(){
   const app = document.getElementById('app');
   app.innerHTML = '';
-  if(CELESTE_PRACTICE && celeste) app.dataset.celesteSkin = celeste.skin;
-  if(CELESTE_PRACTICE){
+  if(PRACTICE_STUDENT && celeste) app.dataset.celesteSkin = celeste.skin;
+  if(PRACTICE_STUDENT){
     const showBackdrop = state.screen === 'celestePath';
     document.body.classList.toggle('celeste-route-background', showBackdrop);
     if(showBackdrop){
       document.body.style.setProperty('--celeste-route-image', `url("${celesteWorn('skin').image}")`);
     }else document.body.style.removeProperty('--celeste-route-image');
   }
-  if(!CELESTE_PRACTICE && state.profile && STUDENT_SCREENS.includes(state.screen)) app.appendChild(renderTopbar());
+  if(!PRACTICE_STUDENT && state.profile && STUDENT_SCREENS.includes(state.screen)) app.appendChild(renderTopbar());
 
   let el;
   switch(state.screen){
@@ -3005,7 +3010,7 @@ function renderTopbar(){
   bar.querySelector('#logoutBtn').onclick = async ()=>{
     TTS.stop();
     if(state.profile && state.profile.isGuest){
-      if(CELESTE_PRACTICE){ location.assign('/vocab/'); return; }
+      if(PRACTICE_STUDENT){ location.assign('/vocab/'); return; }
       // 访客的数据只在这台设备上，退出前问清楚要不要留着
       const keep = confirm('要保留这台设备上的访客练习记录吗？\n\n「确定」＝ 保留，下次打开还能接着练\n「取消」＝ 清空记录');
       if(!keep) clearGuestProfile();
@@ -3733,7 +3738,7 @@ function renderDashboard(){
       <div class="guest-banner">
         <div>
           <b>你正在用访客模式</b>
-          ${CELESTE_PRACTICE ? '<span>本次练习结果在当前页面查看，关闭后不保留。</span>' : `<span>进度只存在这台设备上，换设备或清空浏览器数据就会丢失${ACCOUNTS_ENABLED?'，老师也看不到你的记录':''}。${
+          ${PRACTICE_STUDENT ? '<span>本次练习结果在当前页面查看，关闭后不保留。</span>' : `<span>进度只存在这台设备上，换设备或清空浏览器数据就会丢失${ACCOUNTS_ENABLED?'，老师也看不到你的记录':''}。${
             ACCOUNTS_ENABLED?'':'（账号功能还没开通，开通后可以把记录并进账号。）'}</span>`}
         </div>
         ${ACCOUNTS_ENABLED ? '<button class="btn btn-orange" id="bannerSave">注册保存进度</button>' : ''}
@@ -4198,7 +4203,7 @@ function renderDictSetup(){
   wrap.innerHTML = `
     <div class="session-head">
       <h2 style="margin:0;">🎧 听写练习</h2>
-      <button class="btn-ghost" id="backBtn">← ${CELESTE_PRACTICE ? '返回路线' : '返回主页'}</button>
+      <button class="btn-ghost" id="backBtn">← ${PRACTICE_STUDENT ? '返回路线' : '返回主页'}</button>
     </div>
 
     <div class="card">
@@ -4294,7 +4299,7 @@ function renderDictSetup(){
     setTimeout(()=>{ if(TTS.okCount === before) toast('没听到？点右边的「声音自检」看看卡在哪。'); }, 1800);
   };
   wrap.querySelector('#soundCheck').onclick = openSoundCheck;
-  wrap.querySelector('#backBtn').onclick = ()=>{ state.screen = CELESTE_PRACTICE ? 'celestePath' : 'dashboard'; render(); };
+  wrap.querySelector('#backBtn').onclick = ()=>{ state.screen = PRACTICE_STUDENT ? 'celestePath' : 'dashboard'; render(); };
   wrap.querySelector('#goBtn').onclick = ()=>{
     const label = cfg.scope === 'tricky' ? '我的易错词'
                 : cfg.scope === 'learned' ? '全部学过的词'
@@ -4755,7 +4760,7 @@ function renderDictResult(){
       <div class="dict-result-actions">
         ${wrongs.length ? `<button class="btn btn-orange" id="retryWrong">只练这 ${wrongs.length} 个错词</button>` : ''}
         <button class="btn btn-outline" id="again">${r.celesteRun ? '返回本关' : r.hw ? '重做这份作业' : '再来一组'}</button>
-        <button class="btn btn-primary" id="home">${CELESTE_PRACTICE ? '返回路线' : '返回主页'}</button>
+        <button class="btn btn-primary" id="home">${PRACTICE_STUDENT ? '返回路线' : '返回主页'}</button>
       </div>
     </div>`;
 
@@ -4778,7 +4783,7 @@ function renderDictResult(){
     state.screen = 'dictSetup'; render();
   };
   wrap.querySelector('#home').onclick = ()=>{
-    if(CELESTE_PRACTICE){ returnCelestePath(); return; }
+    if(PRACTICE_STUDENT){ returnCelestePath(); return; }
     state.hw = null; state.hwSubmitState = null;
     state.screen = 'dashboard'; render();
   };
@@ -8043,7 +8048,6 @@ function renderImportBook(){
   return wrap;
 }
 
-const CELESTE_SAVE = 'nelc_celeste_path_v1';
 const CELESTE_COINS = { recog:5, pick:5, audio:10, cn:10, sent:15, skip:15 };
 const CELESTE_SKINS = [
   { id:'default', name:'森林', icon:'🌿', price:0, image:'/vocab/assets/celeste-forest.jpg' },
@@ -8091,7 +8095,7 @@ function readCelestePath(){
   const fresh = { sid:'s1', bi:0, coins:0, units:{}, owned:['default'], skin:'default',
     outfit:{ ...celesteDefaultOutfit }, ownedExtras:[] };
   try{
-    const saved = JSON.parse(localStorage.getItem(CELESTE_SAVE));
+    const saved = JSON.parse(localStorage.getItem(PRACTICE_STUDENT.saveKey));
     const series = SERIES.find(s=>s.id === saved?.sid);
     if(!series?.books[saved.bi] || !Number.isSafeInteger(saved.coins) || saved.coins < 0 ||
        !saved.units || !Array.isArray(saved.owned)) return fresh;
@@ -8101,7 +8105,7 @@ function readCelestePath(){
 }
 
 function saveCelestePath(){
-  try{ localStorage.setItem(CELESTE_SAVE, JSON.stringify(celeste)); }
+  try{ localStorage.setItem(PRACTICE_STUDENT.saveKey, JSON.stringify(celeste)); }
   catch{ toast('当前浏览器无法保存路线进度。'); }
 }
 
@@ -8156,7 +8160,7 @@ function renderCelestePath(){
         <button id="celesteShop" class="btn btn-outline">装扮商城</button>
       </div>
       ${celesteAvatar()}
-      <h1>Celeste 的闯关路线</h1>
+      <h1>${esc(PRACTICE_STUDENT.name)} 的闯关路线</h1>
       <p>先选义，再拼写。两项全对就点亮单元。</p>
       <div class="celeste-select">
         <label>词书<select id="celesteSeries">${SERIES.map(s=>
@@ -8346,8 +8350,8 @@ function renderCelesteShop(){
    启动
    ========================================================= */
 (function boot(){
-  if(CELESTE_PRACTICE){
-    state.profile = { ...newGuestProfile(), username: 'Celeste', sid: 's1' };
+  if(PRACTICE_STUDENT){
+    state.profile = { ...newGuestProfile(), username: PRACTICE_STUDENT.name, sid: 's1' };
     celeste = readCelestePath();
     state.screen = 'celestePath';
     render();
