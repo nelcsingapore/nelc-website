@@ -930,12 +930,17 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .celeste-avatar{position:relative;isolation:isolate;display:grid;justify-items:center;gap:4px;
   width:max-content;min-width:120px;padding:8px 18px;margin:10px 0;border-radius:18px;
   color:var(--route-ink);background:var(--route-light);border:1px solid var(--route);}
-.celeste-figure{position:relative;width:80px;height:68px;text-align:center;}
-.celeste-character{display:inline-flex;white-space:nowrap;font-size:48px;line-height:1.2;}
-.celeste-clothes,.celeste-gear{position:absolute;font-size:23px;line-height:1;bottom:0;}
-.celeste-clothes{left:28px;}
-.celeste-gear{right:-5px;}
-.celeste-mount{font-size:33px;line-height:1;margin-top:-13px;}
+.celeste-figure{position:relative;width:94px;height:94px;text-align:center;}
+.celeste-art{display:block;aspect-ratio:1;background-repeat:no-repeat;background-size:400% 300%;}
+.celeste-art[data-atlas="characters"]{background-image:url("/vocab/assets/shop-characters.png");}
+.celeste-art[data-atlas="accessories"]{background-image:url("/vocab/assets/shop-accessories.png");}
+.celeste-character{width:100%;}
+.celeste-clothes,.celeste-gear{position:absolute;width:34px;}
+.celeste-clothes{left:30px;top:52px;}
+.celeste-gear{right:-2px;bottom:7px;}
+.celeste-mount{width:64px;margin-top:-14px;}
+.celeste-illustration{display:grid;place-items:center;background:#faf3e4;}
+.celeste-illustration .celeste-art{width:min(100%,112px);}
 .celeste-categories{margin:16px 0 4px;gap:6px;}
 .celeste-categories [aria-pressed="true"]{background:var(--route);border-color:var(--route);color:white;}
 .celeste-figure[data-motion="bounce"]{animation:celeste-bounce 1.35s ease-in-out infinite;}
@@ -4726,7 +4731,7 @@ function renderDictResult(){
   wrap.innerHTML = `
     <div class="card">
       ${hwBanner}
-      ${r.celesteRun ? `<p class="rec-box" role="status">${esc(r.message)}${r.earned ? ` +${r.earned} 🪙` : ''}</p>` : ''}
+      ${r.celesteRun ? `<p class="rec-box" role="status">${esc(r.message)}${r.earned ? ` +${r.earned} 金币` : ''}</p>` : ''}
       <div style="text-align:center;">
         <div class="big" style="font-size:52px;">${rate>=90?'🏆':rate>=70?'👍':'💪'}</div>
         <h2 style="margin:4px 0;">听写完成</h2>
@@ -8050,45 +8055,45 @@ function renderImportBook(){
 
 const CELESTE_COINS = { recog:5, pick:5, audio:10, cn:10, sent:15, skip:15 };
 const CELESTE_SKINS = [
-  { id:'default', name:'森林', icon:'🌿', price:0, image:'/vocab/assets/celeste-forest.jpg' },
-  { id:'sunset', name:'落日', icon:'🌅', price:30, image:'/vocab/assets/celeste-sunset.jpg' },
-  { id:'ocean', name:'星海', icon:'🌌', price:55, image:'/vocab/assets/celeste-ocean.jpg' },
-  { id:'wild', name:'荒野勇者', icon:'🛡️', price:45, image:'/vocab/assets/celeste-wildlands.jpg' }
+  { id:'default', name:'森林', price:0, image:'/vocab/assets/celeste-forest.jpg' },
+  { id:'sunset', name:'落日', price:30, image:'/vocab/assets/celeste-sunset.jpg' },
+  { id:'ocean', name:'星海', price:55, image:'/vocab/assets/celeste-ocean.jpg' },
+  { id:'wild', name:'荒野勇者', price:45, image:'/vocab/assets/celeste-wildlands.jpg' }
 ];
 const CELESTE_CATALOG = [
   { slot:'skin', label:'皮肤', items:CELESTE_SKINS },
   { slot:'character', label:'人物', items:[
-    { id:'explorer', name:'小小探险家', icon:'🧑‍🌾', price:0 },
-    { id:'ranger', name:'森林游侠', icon:'🧝', price:20 },
-    { id:'knight', name:'王冠骑士', icon:'🤴', price:45 },
-    { id:'mage', name:'星光法师', icon:'🧙', price:75 },
-    { id:'duckling', name:'小黄鸭', icon:'🐤', price:15 },
-    { id:'princess', name:'小公主', icon:'👸', price:25 },
-    { id:'prince', name:'小王子', icon:'🫅', price:30 },
-    { id:'antenna-alien', name:'天线星宝', icon:'👽', price:35 },
-    { id:'blue-cat', name:'蓝耳小猫', icon:'🐈', price:40 },
-    { id:'thunder-squirrel', name:'闪电松鼠', icon:'🐿️⚡', price:55 },
-    { id:'moon-bunny', name:'月夜兔', icon:'🐰🌙', price:65 }
+    { id:'explorer', name:'小小探险家', art:0, price:0 },
+    { id:'ranger', name:'森林游侠', art:1, price:20 },
+    { id:'knight', name:'王冠骑士', art:2, price:45 },
+    { id:'mage', name:'星光法师', art:3, price:75 },
+    { id:'duckling', name:'小黄鸭', art:4, price:15 },
+    { id:'princess', name:'小公主', art:5, price:25 },
+    { id:'prince', name:'小王子', art:6, price:30 },
+    { id:'antenna-alien', name:'天线星宝', art:7, price:35 },
+    { id:'blue-cat', name:'蓝耳小猫', art:8, price:40 },
+    { id:'thunder-squirrel', name:'闪电松鼠', art:9, price:55 },
+    { id:'moon-bunny', name:'月夜兔', art:10, price:65 }
   ] },
   { slot:'gear', label:'装备', items:[
-    { id:'none', name:'空手', icon:'', price:0 },
-    { id:'compass', name:'旅行罗盘', icon:'🧭', price:15 },
-    { id:'shield', name:'古金圆盾', icon:'🛡️', price:30 }
+    { id:'none', name:'空手', art:0, price:0 },
+    { id:'compass', name:'旅行罗盘', art:1, price:15 },
+    { id:'shield', name:'古金圆盾', art:2, price:30 }
   ] },
   { slot:'clothes', label:'衣服', items:[
-    { id:'none', name:'基本装', icon:'', price:0 },
-    { id:'scarf', name:'旅人围巾', icon:'🧣', price:15 },
-    { id:'cloak', name:'冒险披风', icon:'🧥', price:25 }
+    { id:'none', name:'基本装', art:3, price:0 },
+    { id:'scarf', name:'旅人围巾', art:4, price:15 },
+    { id:'cloak', name:'冒险披风', art:5, price:25 }
   ] },
   { slot:'motion', label:'动画', items:[
-    { id:'none', name:'静止', icon:'', price:0 },
-    { id:'bounce', name:'轻快跳跃', icon:'⬆️', price:20 },
-    { id:'sway', name:'悠闲摇摆', icon:'〰️', price:30 }
+    { id:'none', name:'静止', art:6, price:0 },
+    { id:'bounce', name:'轻快跳跃', art:7, price:20 },
+    { id:'sway', name:'悠闲摇摆', art:8, price:30 }
   ] },
   { slot:'mount', label:'坐骑', items:[
-    { id:'none', name:'步行', icon:'', price:0 },
-    { id:'pony', name:'栗色小马', icon:'🐎', price:35 },
-    { id:'dragon', name:'翡翠飞龙', icon:'🐉', price:70 }
+    { id:'none', name:'步行', art:9, price:0 },
+    { id:'pony', name:'栗色小马', art:10, price:35 },
+    { id:'dragon', name:'翡翠飞龙', art:11, price:70 }
   ] }
 ];
 const celesteDefaultOutfit = Object.fromEntries(CELESTE_CATALOG
@@ -8135,6 +8140,14 @@ function celesteWorn(slot){
   return category.items.find(item=>item.id===id) || category.items[0];
 }
 
+function celesteArtwork(slot, item, className=''){
+  const atlas = slot === 'character' ? 'characters' : 'accessories';
+  const x = (item.art % 4) * 100 / 3;
+  const y = Math.floor(item.art / 4) * 50;
+  return `<span class="celeste-art ${className}" data-atlas="${atlas}"
+    style="background-position:${x}% ${y}%" aria-hidden="true"></span>`;
+}
+
 function celesteAvatar(){
   const character = celesteWorn('character');
   const gear = celesteWorn('gear');
@@ -8144,11 +8157,11 @@ function celesteAvatar(){
   const description = [character, clothes, gear, mount, motion].map(item=>item.name).join('、');
   return `<div class="celeste-avatar" role="img" aria-label="${description}">
     <div class="celeste-figure" data-motion="${motion.id}" aria-hidden="true">
-      <span class="celeste-character">${character.icon}</span>
-      ${clothes.icon ? `<span class="celeste-clothes">${clothes.icon}</span>` : ''}
-      ${gear.icon ? `<span class="celeste-gear">${gear.icon}</span>` : ''}
+      ${celesteArtwork('character', character, 'celeste-character')}
+      ${clothes.id !== 'none' ? celesteArtwork('clothes', clothes, 'celeste-clothes') : ''}
+      ${gear.id !== 'none' ? celesteArtwork('gear', gear, 'celeste-gear') : ''}
     </div>
-    ${mount.icon ? `<span class="celeste-mount" aria-hidden="true">${mount.icon}</span>` : ''}
+    ${mount.id !== 'none' ? celesteArtwork('mount', mount, 'celeste-mount') : ''}
     <strong aria-hidden="true">${character.name}</strong>
   </div>`;
 }
@@ -8163,7 +8176,7 @@ function renderCelestePath(){
   wrap.innerHTML = `
     <header class="celeste-hero">
       <div class="celeste-wallet">
-        <span aria-label="${celeste.coins} 枚金币">🪙 <strong>${celeste.coins}</strong></span>
+        <span aria-label="${celeste.coins} 枚金币">金币 <strong>${celeste.coins}</strong></span>
         <button id="celesteShop" class="btn btn-outline">装扮商城</button>
       </div>
       ${celesteAvatar()}
@@ -8227,7 +8240,7 @@ function renderCelesteUnit(){
       (mode === 'sent' && !words.some(sentEligible));
     return `<button class="btn btn-outline" data-mode="${mode}" data-stage="${stage}"
         ${unavailable || (stage==='spell' && !progress.choice && !progress.skip)?'disabled':''}>
-      ${DICT_MODES[mode].label} · +${progress[stage] ? 1 : CELESTE_COINS[mode]} 🪙
+      ${DICT_MODES[mode].label} · +${progress[stage] ? 1 : CELESTE_COINS[mode]} 金币
     </button>`;
   };
   wrap.innerHTML = `
@@ -8311,7 +8324,7 @@ function renderCelesteShop(){
   const isOwned = item=>!item.price || ownedList.includes(keyFor(item));
   wrap.innerHTML = `
     <button class="btn-ghost" id="celesteBack">← 返回路线</button>
-    <h1>装扮商城</h1><p>余额 <strong>${celeste.coins} 🪙</strong></p>
+    <h1>装扮商城</h1><p>余额 <strong>${celeste.coins} 金币</strong></p>
     ${celesteAvatar()}
     <div class="celeste-actions celeste-categories" aria-label="装扮类别">${CELESTE_CATALOG.map(category=>
       `<button class="btn btn-outline" data-shop-slot="${category.slot}" aria-pressed="${category.slot===slot}">${category.label}</button>`
@@ -8324,11 +8337,11 @@ function renderCelesteShop(){
           ? `<div class="celeste-preview celeste-landscape" data-preview="${item.id}">
               <img src="${item.image}" alt="" loading="lazy" decoding="async">
             </div>`
-          : `<div class="celeste-preview" aria-hidden="true">${item.icon || '·'}</div>`}
+          : `<div class="celeste-preview celeste-illustration">${celesteArtwork(slot, item)}</div>`}
         <h2>${item.name}</h2>
         <button class="btn btn-outline" data-item="${item.id}" ${skinSlot ? `data-skin="${item.id}"` : ''}
           ${selected || (!owned && celeste.coins<item.price)?'disabled':''}>
-          ${selected?'使用中':owned?'使用':`购买 · ${item.price} 🪙`}
+          ${selected?'使用中':owned?'使用':`购买 · ${item.price} 金币`}
         </button>
       </div>`;
     }).join('')}</div>`;
