@@ -995,16 +995,22 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 @media(prefers-reduced-motion:reduce){.route-art{animation:none!important;}}
 .route-books{display:grid;gap:10px;}
 .route-books[data-studied]{grid-template-columns:repeat(2,minmax(0,1fr));}
-.route-books[data-studied] .route-manual,.route-summary-book{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;padding:12px;}
-.route-books[data-studied] .route-manual img,.route-summary-book img{display:block;width:min(100%,116px);height:auto;aspect-ratio:1;object-fit:contain;}
+.route-summary-book{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;padding:12px;}
+.route-summary-book img{display:block;width:min(100%,116px);height:auto;aspect-ratio:1;object-fit:contain;}
 .route-summary-book{background:#fff9ea;border-color:#c8a870;}
-.route-summary-book .btn,.route-books[data-studied] .route-manual .btn{margin-top:8px;}
+.route-summary-book .btn{margin-top:8px;}
 .route-summary-table{width:100%;border-collapse:collapse;overflow-wrap:anywhere;}
 .route-summary-table th,.route-summary-table td{text-align:left;vertical-align:top;padding:9px 5px;border-bottom:1px solid #decda5;}
 .route-summary-table thead{background:#f1e6c8;color:#3e3527;}
 .route-summary-table tbody th{color:#244f47;}
-.route-manual{display:grid;grid-template-columns:clamp(76px,22vw,116px) minmax(0,1fr);align-items:center;gap:16px;}
-.route-manual img{display:block;width:100%;filter:grayscale(1);opacity:.7;}
+.route-manual{padding:0;}
+.route-manual-button{display:grid;width:100%;grid-template-columns:clamp(76px,22vw,116px) minmax(0,1fr);align-items:center;gap:12px;
+  border:0;border-radius:inherit;padding:12px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.route-manual-button strong{font-size:clamp(17px,4vw,22px);}
+.route-manual-button:hover img{transform:translateY(-2px);}
+.route-manual-button:focus-visible{outline:3px solid var(--route);outline-offset:-3px;}
+.route-books[data-studied] .route-manual-button{grid-template-columns:minmax(0,116px);justify-content:center;justify-items:center;text-align:center;}
+.route-manual img{display:block;width:100%;height:auto;object-fit:contain;filter:grayscale(1);opacity:.7;}
 .route-manual[data-studied] img{filter:drop-shadow(0 0 7px #d8a044aa);opacity:1;}
 .route-stars{display:flex;gap:8px;font-size:36px;line-height:1.2;color:#886b32;}
 .route-stars .is-lit{color:#b7780a;}
@@ -8574,12 +8580,11 @@ function renderCelesteUnit(){
     <h1>${esc(celesteNodeLabel(ui))}</h1>
     <div class="route-books" ${progress.studied?'data-studied':''}>
     <div class="card celeste-stage route-manual" ${progress.studied?'data-studied':''}>
-      <img src="/vocab/assets/route-study-manual.png" alt="${progress.studied?'已点亮的秘籍':'未点亮的秘籍'}" width="320" height="320">
-      <div>
-        <h2>闯关秘籍 ${progress.studied?'✓':''}</h2>
-        ${progress.studied?'':`<p>本单元 ${words.length} 个单词</p>`}
-        <button class="btn btn-primary" id="celesteStudy">${progress.studied?'复习单词':progress.studyCount?'继续学习':'开始学习'}</button>
-      </div>
+      <button type="button" class="route-manual-button" id="celesteStudy"
+        aria-label="闯关秘籍，${progress.studied?'已点亮，复习单词':progress.studyCount?'继续学习':'开始学习'}">
+        <img src="/vocab/assets/route-study-manual.png" alt="" width="320" height="320">
+        <strong>闯关秘籍 ${progress.studied?'✓':''}</strong>
+      </button>
     </div>
     ${progress.studied ? `<div class="card celeste-stage route-summary-book">
       <img src="/vocab/assets/route-unit-summary.png" alt="" width="320" height="320">
