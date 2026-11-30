@@ -950,6 +950,14 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 @keyframes celeste-sway{25%{transform:rotate(-8deg);}75%{transform:rotate(8deg);}}
 @media(prefers-reduced-motion:reduce){.celeste-figure[data-motion]{animation:none;}}
 
+
+.route-match,.route-memory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.route-match>div{display:grid;gap:8px;}
+.route-memory [aria-pressed="true"],.route-match [aria-pressed="true"]{background:var(--route-light);}
+.route-door{display:grid;justify-items:center;gap:6px;background:#f8f0dc;}
+.route-door-frame{display:block;width:38px;height:48px;border:3px solid #9d723d;border-radius:16px 16px 3px 3px;
+  background:radial-gradient(circle at 74% 60%,#d8b66b 0 2px,transparent 3px),linear-gradient(90deg,#6b492d,#99724b);}
+.route-door:disabled{opacity:.5;}
 </style>
 </head>
 <!-- Firebase SDK (compat build, works alongside the existing plain script tag below) -->
@@ -2935,6 +2943,7 @@ function render(){
     case 'celestePath':    el = renderCelestePath(); break;
     case 'celesteUnit':    el = renderCelesteUnit(); break;
     case 'celesteStudy':   el = renderCelesteStudy(); break;
+    case 'celesteGame':    el = renderRouteGame(); break;
     case 'celesteShop':    el = renderCelesteShop(); break;
     case 'boot':           el = renderBoot(); break;
     case 'auth':           el = renderAuth(); break;
@@ -8184,7 +8193,7 @@ function renderCelestePath(){
       </div>
       ${celesteAvatar()}
       <h1>${esc(PRACTICE_STUDENT.name)} 的闯关路线</h1>
-      <p>先学单词，再选义和拼写。两项全对就点亮单元。</p>
+      <p>先看闯关秘籍，再挑战小 Boss 和大 Boss。</p>
       <div class="celeste-select">
         <label>词书<select id="celesteSeries">${SERIES.map(s=>
           `<option value="${esc(s.id)}" ${s.id===series.id?'selected':''}>${esc(s.short)}</option>`).join('')}</select></label>
@@ -8248,7 +8257,7 @@ function renderCelesteStudy(){
   };
   wrap.innerHTML = `
     <button class="btn-ghost" id="studyBack">← 返回本关</button>
-    <h1>学习单词 · ${esc(celesteNodeLabel(ui))}</h1>
+    <h1>闯关秘籍 · ${esc(celesteNodeLabel(ui))}</h1>
     <div class="card celeste-stage">
       <p>第 ${index + 1} / ${words.length} 个单词</p>
       <h2 lang="en">${esc(word.w)}</h2>
@@ -8287,6 +8296,126 @@ function renderCelesteStudy(){
   return wrap;
 }
 
+const ROUTE_GAMES = {
+  match:'秘境连连看', memory:'宝箱记忆翻卡', letters:'符文填字母', monster:'怪兽守卫战'
+};
+let routeGame;
+
+function startRouteGame(mode, words){
+  const candidates = words.filter(word=>mode!=='letters' || /[a-z]/i.test(word.w));
+  if(!candidates.length){ toast('本单元暂时没有可用题目。'); return; }
+  routeGame = { mode, words:shuffle(candidates.slice()).slice(0, mode==='monster'?6:5),
+    picked:[], matched:new Set(), index:0, energy:0, hits:0, message:'', locked:false };
+  if(mode==='memory'){
+    routeGame.cards = shuffle(routeGame.words.flatMap((_,id)=>[{id,side:'en'},{id,side:'zh'}]));
+  }else if(mode==='match'){
+    routeGame.cards = ['en','zh'].flatMap(side=>shuffle(routeGame.words.map((_,id)=>({id,side}))));
+  }
+  state.screen = 'celesteGame';
+  render();
+}
+
+function renderRouteGame(){
+  const game = routeGame;
+  const pairGame = game.mode==='match' || game.mode==='memory';
+  const word = game.words[game.index % game.words.length];
+  const pairs = game.matched.size;
+  const complete = pairGame ? pairs===game.words.length :
+    game.mode==='monster' ? game.hits===3 : game.index===game.words.length;
+  const letterIndex = word.w.search(/[a-z]/i);
+  const wrap = document.createElement('section');
+  wrap.className = 'celeste';
+  const cards = list=>list.map(card=>{
+    const index = game.cards.indexOf(card);
+    const matched = game.matched.has(card.id);
+    const picked = game.picked.includes(index);
+    const show = game.mode==='match' || matched || picked;
+    const value = card.side==='en' ? game.words[card.id].w : meaningText(game.words[card.id]);
+    return `<button class="btn btn-outline" data-card="${index}" aria-pressed="${picked}" ${matched?'disabled':''}>
+      ${show ? esc(value) : '打开宝箱'}${matched?' ✓':''}</button>`;
+  }).join('');
+  const monsterOptions = game.mode==='monster' && !complete && game.energy<2 ? buildChoiceOptions(word, game.words) : [];
+  wrap.innerHTML = `<button class="btn-ghost" id="gameBack">← 返回本关</button>
+    <h1>${ROUTE_GAMES[game.mode]}</h1>
+    <div class="card celeste-stage">
+      ${complete ? '<h2>小游戏完成！</h2>' : pairGame ? `
+        <p>找出英文单词和中文词义的配对。已找到 ${pairs} / ${game.words.length}。</p>
+        ${game.mode==='match'
+          ? `<div class="route-match"><div>${cards(game.cards.filter(c=>c.side==='en'))}</div><div>${cards(game.cards.filter(c=>c.side==='zh'))}</div></div>`
+          : `<div class="route-memory">${cards(game.cards)}</div>`}`
+        : game.mode==='letters' ? `
+          <p>第 ${game.index+1} / ${game.words.length} 题 · ${esc(meaningText(word))}</p>
+          <form id="routeLetter"><label>补全单词 <strong lang="en">${esc(word.w.slice(0,letterIndex)+'＿'+word.w.slice(letterIndex+1))}</strong>
+            <input name="letter" autocomplete="off" autocapitalize="off" maxlength="1" required></label>
+            <button class="btn btn-primary">检查</button>
+          </form>` : `
+          <p>答对一题获得 1 格能量。2 格出招，击中 3 次获胜。</p>
+          <p>怪兽生命 ${3-game.hits} / 3 · 能量 ${game.energy} / 2</p>
+          ${game.energy===2 ? '<button class="btn btn-primary" id="monsterAttack">出招</button>' :
+            `<h2 lang="en">${esc(word.w)}</h2><div class="celeste-actions">${monsterOptions.map((option,i)=>
+              `<button class="btn btn-outline" data-monster="${i}">${esc(option)}</button>`).join('')}</div>`}`}
+      <p role="status">${game.message}</p>
+      ${complete?'<button class="btn btn-primary" id="gameDone">返回本关</button>':''}
+    </div>`;
+  const back = ()=>{
+    routeGame = null;
+    state.screen = 'celesteUnit';
+    render();
+  };
+  wrap.querySelector('#gameBack').onclick = back;
+  const done = wrap.querySelector('#gameDone');
+  if(done) done.onclick = back;
+  wrap.querySelectorAll('[data-card]').forEach(button=>button.onclick = ()=>{
+    const index = Number(button.dataset.card);
+    const card = game.cards[index];
+    if(game.locked || game.picked.includes(index)) return;
+    if(game.mode==='match' && game.picked.length && game.cards[game.picked[0]].side===card.side){
+      game.picked = [index];
+    }else game.picked.push(index);
+    if(game.picked.length===2){
+      const first = game.cards[game.picked[0]];
+      if(first.id===card.id && first.side!==card.side){
+        game.matched.add(card.id);
+        game.picked = [];
+        game.message = '配对成功！';
+      }else{
+        game.locked = true;
+        game.message = '再找找看。';
+        setTimeout(()=>{
+          if(routeGame!==game) return;
+          game.picked = [];
+          game.locked = false;
+          render();
+        },650);
+      }
+    }
+    render();
+  });
+  const letter = wrap.querySelector('#routeLetter');
+  if(letter) letter.onsubmit = event=>{
+    event.preventDefault();
+    const correct = spellingCorrect(letter.elements.letter.value,word.w[letterIndex]);
+    if(correct) game.index++;
+    game.message = correct ? '填对了！' : '还差一点，再试一次。';
+    render();
+    document.querySelector('#routeLetter input')?.focus();
+  };
+  wrap.querySelectorAll('[data-monster]').forEach(button=>button.onclick = ()=>{
+    const correct = monsterOptions[Number(button.dataset.monster)] === meaningText(word);
+    if(correct){ game.energy++; game.index++; }
+    game.message = correct ? '答对了，能量增加！' : '再想想这个词的意思。';
+    render();
+  });
+  const attack = wrap.querySelector('#monsterAttack');
+  if(attack) attack.onclick = ()=>{
+    game.hits++;
+    game.energy = 0;
+    game.message = '击中了怪兽！';
+    render();
+  };
+  return wrap;
+}
+
 function renderCelesteUnit(){
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
@@ -8294,31 +8423,40 @@ function renderCelesteUnit(){
   const progress = celesteProgress(ui);
   const words = unitWords(celeste.sid, celeste.bi, ui);
   const ready = progress.studied || progress.choice || progress.skip;
-  const modeButton = (mode, stage)=>{
-    const unavailable = (modeNeedsAudio(mode) && !TTS.supported()) ||
-      (mode === 'sent' && !words.some(sentEligible));
-    return `<button class="btn btn-outline" data-mode="${mode}" data-stage="${stage}"
-        ${unavailable || !ready || (stage==='spell' && !progress.choice && !progress.skip)?'disabled':''}>
-      ${DICT_MODES[mode].label} · +${progress[stage] ? 1 : CELESTE_COINS[mode]} 金币
-    </button>`;
+  // Keep every door playable on browsers without speech, or units without examples.
+  const canListen = TTS.supported();
+  const doors = {
+    choice:shuffle(['recog', canListen?'pick':'recog']),
+    spell:shuffle([canListen?'audio':'cn', canListen && words.some(sentEligible)?'sent':'cn', 'cn'])
   };
+  const bossDoors = (stage, enabled)=>doors[stage].map((_, index)=>
+    `<button class="btn btn-outline route-door" data-door="${index}" data-stage="${stage}" ${enabled?'':'disabled'}>
+      <span aria-hidden="true" class="route-door-frame"></span>第 ${index + 1} 扇门
+    </button>`).join('');
   wrap.innerHTML = `
     <button class="btn-ghost" id="celesteBack">← 返回路线</button>
     <h1>${esc(celesteNodeLabel(ui))}</h1>
     <div class="card celeste-stage">
-      <h2>学习单词 ${progress.studied?'✓':''}</h2>
+      <h2>闯关秘籍 ${progress.studied?'✓':''}</h2>
       <p>${progress.studied ? '本单元已学完，可以随时回来复习。' : `逐个学习本单元的 ${words.length} 个单词，再开始闯关。`}</p>
       <button class="btn btn-primary" id="celesteStudy">${progress.studied?'复习单词':progress.studyCount?'继续学习':'开始学习'}</button>
     </div>
     <div class="card celeste-stage">
-      <h2>选词义 ${progress.choice?'✓':''}</h2>
-      <p>${ready?'任选一种，全对即可获得金币。':'先学完本单元单词，即可解锁选词义。'}</p>
-      <div class="celeste-actions">${['recog','pick'].map(m=>modeButton(m,'choice')).join('')}</div>
+      <h2>闯关小游戏 <small>可选</small></h2>
+      <p>${ready?'任选一个熟悉本关单词，也可以直接挑战小 Boss。':'看完闯关秘籍后可试玩。'}</p>
+      <div class="celeste-actions">${Object.entries(ROUTE_GAMES).map(([id,name])=>
+        `<button class="btn btn-outline" data-route-game="${id}" ${ready?'':'disabled'}>${name}</button>`).join('')}</div>
     </div>
     <div class="card celeste-stage">
-      <h2>进阶拼写 ${progress.spell?'✓':''}</h2>
-      <p>${progress.choice || progress.skip ? '任选一种，全对即可领取金币。' : '先完成选词义，解锁进阶拼写。'}</p>
-      <div class="celeste-actions">${['audio','sent','cn'].map(m=>modeButton(m,'spell')).join('')}</div>
+      <h2>小 Boss ${progress.choice?'✓':''}</h2>
+      <p>${ready?'两扇门选一扇，打开后揭晓选词义题型。':'看完闯关秘籍即可开门。'}</p>
+      <div class="celeste-actions">${bossDoors('choice',ready)}</div>
+    </div>
+    <div class="card celeste-stage">
+      <h2>大 Boss ${progress.spell?'✓':''}</h2>
+      <p>${progress.choice || progress.skip ? '三扇门选一扇，打开后揭晓拼写题型。' : '打败小 Boss，解锁三扇门。'}</p>
+      <div class="celeste-actions">${bossDoors('spell',ready && (progress.choice || progress.skip))}</div>
+      ${!canListen ? '<p>当前浏览器不支持语音，机关会使用文字题。</p>' : ''}
     </div>
     ${celesteCleared(ui)?'':`<div class="card celeste-stage">
       <h2>跳过单元</h2>
@@ -8331,8 +8469,12 @@ function renderCelesteUnit(){
     state.screen = 'celesteStudy';
     render();
   };
-  wrap.querySelectorAll('[data-mode]:not([disabled])').forEach(button=>button.onclick = ()=>{
-    startCelesteAttempt(words, button.dataset.mode, { ui, stage:button.dataset.stage });
+  wrap.querySelectorAll('[data-route-game]:not([disabled])').forEach(button=>button.onclick = ()=>{
+    startRouteGame(button.dataset.routeGame, words);
+  });
+  wrap.querySelectorAll('[data-door]:not([disabled])').forEach(button=>button.onclick = ()=>{
+    const {stage, door} = button.dataset;
+    startCelesteAttempt(words, doors[stage][Number(door)], { ui, stage });
   });
   const skip = wrap.querySelector('#celesteSkip');
   if(skip) skip.onclick = ()=>startCelesteAttempt(words, 'cn', { ui, stage:'skip' });
@@ -8366,7 +8508,7 @@ function finishCelesteAttempt(d){
     if(finished && correct === total){
       earned = progress[stage] ? 1 : CELESTE_COINS[d.mode];
       progress[stage] = true;
-      message = celesteCleared(ui) ? '单元已点亮！' : '选词义通过，进阶拼写已解锁！';
+      message = celesteCleared(ui) ? '单元已点亮！' : '小 Boss 已击败，大 Boss 的门已解锁！';
     }else message = '全对才能领奖。可以先练错词，再重做这一项。';
   }
   celeste.units[`${celeste.sid}:${celeste.bi}:${ui}`] = progress;
