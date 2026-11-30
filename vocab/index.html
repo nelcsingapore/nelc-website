@@ -953,6 +953,8 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 
 .route-game-card{background:linear-gradient(146deg,#fffdf1,#f4f4e3);border-color:#ddd8b9;}
 .route-match,.route-memory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.route-match-progress{display:flex;gap:5px;margin:10px 0 15px;}
+.route-match-progress progress{flex:1;min-width:0;width:100%;height:12px;accent-color:#397a60;}
 .route-match>div{display:grid;gap:8px;align-content:start;}
 .route-match>div>strong{padding:6px 10px;color:#304e42;font-size:14px;}
 .route-match [data-card]{min-height:58px;overflow-wrap:anywhere;text-align:center;}
@@ -8366,14 +8368,23 @@ const ROUTE_GAMES = {
 };
 const ROUTE_STAR_TARGET = 3;
 const ROUTE_STAR_ACCURACY = 80;
+const ROUTE_MATCH_PAGE_SIZE = 5;
 let routeGame;
+
+function loadMatchPage(game){
+  game.words = game.pages[game.page];
+  game.picked = [];
+  game.matched = new Set();
+  game.cards = ['en','zh'].flatMap(side=>shuffle(game.words.map((_,id)=>({id,side}))));
+}
 
 function routeStarCount(progress){
   return Math.min(ROUTE_STAR_TARGET, Object.keys(ROUTE_GAMES).filter(mode=>progress.games?.[mode]).length);
 }
 
 function routeGameComplete(game){
-  if(game.mode==='match' || game.mode==='memory') return game.matched.size===game.words.length;
+  if(game.mode==='match') return game.page===game.pages.length-1 && game.matched.size===game.words.length;
+  if(game.mode==='memory') return game.matched.size===game.words.length;
   if(game.mode==='monster') return game.hits===3;
   return game.index===game.words.length;
 }
@@ -8397,12 +8408,18 @@ function updateRouteGame(game){
 function startRouteGame(mode, words){
   const candidates = words.filter(word=>mode!=='letters' || /[a-z]/i.test(word.w));
   if(!candidates.length){ toast('本单元暂时没有可用题目。'); return; }
-  routeGame = { mode, words:shuffle(candidates.slice()).slice(0, mode==='monster'?6:5),
+  const shuffled = shuffle(candidates.slice());
+  routeGame = { mode, words:shuffled.slice(0, mode==='monster'?6:5),
     picked:[], matched:new Set(), index:0, energy:0, hits:0, attempts:0, correct:0, message:'', locked:false };
   if(mode==='memory'){
     routeGame.cards = shuffle(routeGame.words.flatMap((_,id)=>[{id,side:'en'},{id,side:'zh'}]));
   }else if(mode==='match'){
-    routeGame.cards = ['en','zh'].flatMap(side=>shuffle(routeGame.words.map((_,id)=>({id,side}))));
+    routeGame.pages = [];
+    for(let start=0; start<shuffled.length; start+=ROUTE_MATCH_PAGE_SIZE){
+      routeGame.pages.push(shuffled.slice(start,start+ROUTE_MATCH_PAGE_SIZE));
+    }
+    routeGame.page = 0;
+    loadMatchPage(routeGame);
   }
   state.screen = 'celesteGame';
   render();
@@ -8416,6 +8433,8 @@ function renderRouteGame(){
   const complete = routeGameComplete(game);
   const letterIndex = word.w.search(/[a-z]/i);
   const memory = game.mode === 'memory';
+  const match = game.mode === 'match';
+  const nextMatchPage = match && !complete && pairs===game.words.length;
   const monsterLabel = ['苔石怪兽','贴着一枚创可贴的苔石怪兽','贴着两枚创可贴、正在生气的苔石怪兽','苔石怪兽的石墓'][game.hits];
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
@@ -8435,6 +8454,10 @@ function renderRouteGame(){
   wrap.innerHTML = `<button class="btn-ghost" id="gameBack">← 返回本关</button>
     <h1>${ROUTE_GAMES[game.mode]}</h1>
     <div class="card celeste-stage route-game-card">
+      ${match ? `<p>第 ${game.page+1} / ${game.pages.length} 页</p>
+        <div class="route-match-progress">${game.pages.map((words,index)=>`
+          <progress aria-label="第 ${index+1} 页配对进度" max="${words.length}"
+            value="${index<game.page?words.length:index===game.page?pairs:0}"></progress>`).join('')}</div>` : ''}
       ${game.mode==='monster' ? `<div class="route-monster-stage">
         <span class="route-art route-monster" role="img" aria-label="${monsterLabel}" data-damage="${game.hits}" ${game.hit?'data-hit':''}></span>
         <div class="route-meters">
@@ -8463,6 +8486,7 @@ function renderRouteGame(){
             `<h2 lang="en">${esc(word.w)}</h2><div class="celeste-actions">${monsterOptions.map((option,i)=>
               `<button class="btn btn-outline" data-monster="${i}">${esc(option)}</button>`).join('')}</div>`}`}
       <p role="status">${game.message}</p>
+      ${nextMatchPage?'<button class="btn btn-primary" id="matchNext">下一页</button>':''}
       ${complete?'<div class="celeste-actions"><button class="btn btn-primary" id="gameDone">返回本关</button><button class="btn btn-outline" id="gameReplay">再玩一次</button></div>':''}
     </div>`;
   const back = ()=>{
@@ -8472,6 +8496,13 @@ function renderRouteGame(){
     render();
   };
   wrap.querySelector('#gameBack').onclick = back;
+  const nextPage = wrap.querySelector('#matchNext');
+  if(nextPage) nextPage.onclick = ()=>{
+    game.page++;
+    game.message = '';
+    loadMatchPage(game);
+    render();
+  };
   const done = wrap.querySelector('#gameDone');
   if(done) done.onclick = back;
   const replay = wrap.querySelector('#gameReplay');
@@ -8489,9 +8520,19 @@ function renderRouteGame(){
     if(game.picked.length===2){
       game.attempts++;
       const first = game.cards[game.picked[0]];
-      if(first.id===card.id && first.side!==card.side){
+      const oppositeSides = first.side!==card.side;
+      const english = first.side==='en' ? first : card;
+      const chinese = first.side==='zh' ? first : card;
+      const sameMeaning = oppositeSides && match &&
+        meaningText(game.words[english.id])===meaningText(game.words[chinese.id]);
+      if(oppositeSides && (first.id===card.id || sameMeaning)){
+        if(first.id!==card.id){
+          const original = game.cards.find(item=>item.side==='zh' && item.id===english.id);
+          original.id = chinese.id;
+          chinese.id = english.id;
+        }
         game.correct++;
-        game.matched.add(card.id);
+        game.matched.add(english.id);
         game.picked = [];
         game.message = '配对成功！';
       }else{
