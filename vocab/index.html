@@ -933,6 +933,7 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
   color:var(--route-ink);background:var(--route-light);border:1px solid var(--route);}
 .celeste-figure{position:relative;width:94px;height:94px;text-align:center;}
 .celeste-art{display:block;aspect-ratio:1;background-repeat:no-repeat;background-size:400% 300%;}
+.celeste-art[data-atlas="explorer"]{background-image:url("/vocab/assets/shop-explorer-outfits.png");background-size:200% 200%;}
 .celeste-art[data-atlas="characters"]{background-image:url("/vocab/assets/shop-characters.png");}
 .celeste-art[data-atlas="accessories"]{background-image:url("/vocab/assets/shop-accessories.png");}
 .celeste-character{width:100%;}
@@ -8216,10 +8217,17 @@ const CELESTE_SKINS = [
   { id:'ocean', name:'星海', price:55, image:'/vocab/assets/celeste-ocean.jpg' },
   { id:'wild', name:'荒野勇者', price:45, image:'/vocab/assets/celeste-wildlands.jpg' }
 ];
+const ROUTE_STARTING_COINS = 20;
+const ROUTE_EXPLORER_OUTFITS = [
+  { id:'starter-kit', name:'基本探险套装', outfitArt:1, price:ROUTE_STARTING_COINS,
+    details:'帽子、围巾、背包、T 恤、短裤和靴子' },
+  { id:'forest-festival', name:'森林庆典礼服', outfitArt:2, price:60, details:'叶纹绣衣、叶帽和皮靴' },
+  { id:'starlight-gala', name:'星光礼服', outfitArt:3, price:95, details:'星纹礼服、月亮帽和紫色披风' }
+];
 const CELESTE_CATALOG = [
   { slot:'skin', label:'皮肤', items:CELESTE_SKINS },
   { slot:'character', label:'人物', items:[
-    { id:'explorer', name:'小小探险家', art:0, price:0 },
+    { id:'explorer', name:'小小探险家', outfitArt:0, price:0 },
     { id:'ranger', name:'森林游侠', art:1, price:20 },
     { id:'knight', name:'王冠骑士', art:2, price:45 },
     { id:'mage', name:'星光法师', art:3, price:75 },
@@ -8237,7 +8245,8 @@ const CELESTE_CATALOG = [
     { id:'shield', name:'古金圆盾', art:2, price:30 }
   ] },
   { slot:'clothes', label:'衣服', items:[
-    { id:'none', name:'基本装', art:3, price:0 },
+    { id:'none', name:'原始装', art:3, price:0 },
+    ...ROUTE_EXPLORER_OUTFITS,
     { id:'scarf', name:'旅人围巾', art:4, price:15 },
     { id:'cloak', name:'冒险披风', art:5, price:25 }
   ] },
@@ -8261,7 +8270,7 @@ let celesteUnit = null;
 let celesteStudyIndex = 0;
 
 function readCelestePath(){
-  const fresh = { sid:'s1', bi:0, coins:0, units:{}, owned:['default'], skin:'default',
+  const fresh = { sid:'s1', bi:0, coins:ROUTE_STARTING_COINS, units:{}, owned:['default'], skin:'default',
     outfit:{ ...celesteDefaultOutfit }, ownedExtras:[] };
   try{
     const saved = JSON.parse(localStorage.getItem(PRACTICE_STUDENT.saveKey));
@@ -8298,9 +8307,13 @@ function celesteWorn(slot){
 }
 
 function celesteArtwork(slot, item, className=''){
-  const atlas = slot === 'character' ? 'characters' : 'accessories';
-  const x = (item.art % 4) * 100 / 3;
-  const y = Math.floor(item.art / 4) * 50;
+  const explorer = Number.isInteger(item.outfitArt);
+  const columns = explorer ? 2 : 4;
+  const rows = explorer ? 2 : 3;
+  const index = explorer ? item.outfitArt : item.art;
+  const atlas = explorer ? 'explorer' : slot === 'character' ? 'characters' : 'accessories';
+  const x = (index % columns) * 100 / (columns - 1);
+  const y = Math.floor(index / columns) * 100 / (rows - 1);
   return `<span class="celeste-art ${className}" data-atlas="${atlas}"
     style="background-position:${x}% ${y}%" aria-hidden="true"></span>`;
 }
@@ -8308,14 +8321,17 @@ function celesteArtwork(slot, item, className=''){
 function celesteAvatar(){
   const character = celesteWorn('character');
   const gear = celesteWorn('gear');
-  const clothes = celesteWorn('clothes');
+  const equippedClothes = celesteWorn('clothes');
+  const explorerSuit = character.id==='explorer' && Number.isInteger(equippedClothes.outfitArt);
+  const clothes = !explorerSuit && Number.isInteger(equippedClothes.outfitArt) ? CELESTE_CATALOG
+    .find(category=>category.slot==='clothes').items[0] : equippedClothes;
   const motion = celesteWorn('motion');
   const mount = celesteWorn('mount');
   const description = [character, clothes, gear, mount, motion].map(item=>item.name).join('、');
   return `<div class="celeste-avatar" role="img" aria-label="${description}">
     <div class="celeste-figure" data-motion="${motion.id}" aria-hidden="true">
-      ${celesteArtwork('character', character, 'celeste-character')}
-      ${clothes.id !== 'none' ? celesteArtwork('clothes', clothes, 'celeste-clothes') : ''}
+      ${celesteArtwork('character', explorerSuit ? clothes : character, 'celeste-character')}
+      ${clothes.id !== 'none' && !explorerSuit ? celesteArtwork('clothes', clothes, 'celeste-clothes') : ''}
       ${gear.id !== 'none' ? celesteArtwork('gear', gear, 'celeste-gear') : ''}
     </div>
     ${mount.id !== 'none' ? celesteArtwork('mount', mount, 'celeste-mount') : ''}
@@ -8872,6 +8888,8 @@ function renderCelesteShop(){
     <div class="celeste-store">${items.map(item=>{
       const selected = celesteWorn(slot).id === item.id;
       const owned = isOwned(item);
+      const explorerOnly = slot==='clothes' && Number.isInteger(item.outfitArt);
+      const canWear = !explorerOnly || celesteWorn('character').id==='explorer';
       return `<div class="card celeste-stage">
         ${skinSlot
           ? `<div class="celeste-preview celeste-landscape" data-preview="${item.id}">
@@ -8879,9 +8897,10 @@ function renderCelesteShop(){
             </div>`
           : `<div class="celeste-preview celeste-illustration">${celesteArtwork(slot, item)}</div>`}
         <h2>${item.name}</h2>
+        ${item.details?`<p>${item.details}</p>`:''}
         <button class="btn btn-outline" data-item="${item.id}" ${skinSlot ? `data-skin="${item.id}"` : ''}
-          ${selected || (!owned && celeste.coins<item.price)?'disabled':''}>
-          ${selected?'使用中':owned?'使用':`购买 · ${item.price} 金币`}
+          ${selected || !canWear || (!owned && celeste.coins<item.price)?'disabled':''}>
+          ${!canWear?'仅限小小探险家':selected?'使用中':owned?'使用':`购买 · ${item.price} 金币`}
         </button>
       </div>`;
     }).join('')}</div>`;
