@@ -1020,6 +1020,17 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .route-manual[data-studied] img{filter:drop-shadow(0 0 7px #d8a044aa);opacity:1;}
 .route-stars{display:flex;gap:8px;font-size:36px;line-height:1.2;color:#886b32;}
 .route-stars .is-lit{color:#b7780a;}
+.route-boss-arena{max-width:640px;margin:0 auto 14px;padding:12px;border:1px solid #d0bd90;border-radius:18px;
+  background:radial-gradient(ellipse at center bottom,#dfd3a7,#f9f1db 75%);color:#3d3829;}
+.route-boss-health{display:block;width:100%;height:16px;accent-color:#ae422e;}
+.route-boss-line,.route-boss-fighters{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.route-boss-fighters{justify-content:space-evenly;margin:6px 0;}
+.route-boss-fighters .celeste-avatar{margin:0;min-width:0;}
+.route-boss-portrait{display:block;width:clamp(75px,24vw,115px);height:auto;max-height:112px;object-fit:contain;}
+.route-boss-portrait.is-hit{animation:route-monster-hit .46s ease-out;}
+.route-boss-portrait.is-defeated{opacity:.45;filter:grayscale(.6);}
+.route-boss-arena [role="status"]{min-height:1.5em;margin:4px 0 0;text-align:center;font-weight:700;}
+@media(prefers-reduced-motion:reduce){.route-boss-portrait.is-hit{animation:none;}}
 .route-boss-heading{display:flex;align-items:center;gap:12px;margin-bottom:5px;}
 .route-boss-heading img{display:block;width:clamp(60px,19vw,96px);height:auto;object-fit:contain;}
 .route-boss-heading[data-boss="large"] img{width:clamp(82px,23vw,120px);}
@@ -4442,10 +4453,40 @@ function startDictation(words, mode, label, celesteRun){
   render();
 }
 
+function renderRouteBoss(stage){
+  if(stage!=='choice' && stage!=='spell') return '';
+  const small = stage==='choice';
+  return `<section class="route-boss-arena" aria-label="Boss 对决">
+    <div class="route-boss-line"><strong>${small?'小 Boss · 羽毛猫头鹰':'大 Boss · 铜甲犀牛'}</strong>
+      <span id="routeBossHp">生命 ${ROUTE_BOSS_HP} / ${ROUTE_BOSS_HP}</span></div>
+    <progress class="route-boss-health" id="routeBossHealth" aria-label="Boss 生命值" max="${ROUTE_BOSS_HP}" value="${ROUTE_BOSS_HP}"></progress>
+    <div class="route-boss-fighters">${celesteAvatar()}<span aria-hidden="true">对决</span>
+      <img class="route-boss-portrait" id="routeBossPortrait" src="/vocab/assets/route-boss-${small?'owl':'rhino'}.png" alt="${small?'羽毛猫头鹰':'铜甲犀牛'}">
+    </div>
+    <p id="routeBossStatus" role="status">共 ${ROUTE_BOSS_QUESTIONS} 题，答对 ${ROUTE_BOSS_HP} 题击败 Boss。</p>
+  </section>`;
+}
+
+function updateRouteBoss(correct){
+  const health = document.querySelector('#routeBossHealth');
+  if(!health) return;
+  const hp = Math.max(0,ROUTE_BOSS_HP-correct);
+  if(health.value===hp) return;
+  health.value = hp;
+  document.querySelector('#routeBossHp').textContent = `生命 ${hp} / ${ROUTE_BOSS_HP}`;
+  document.querySelector('#routeBossStatus').textContent = hp ? '攻击命中！' : 'Boss 已被击败！答完剩下的题即可结算。';
+  const portrait = document.querySelector('#routeBossPortrait');
+  portrait.classList.toggle('is-defeated',hp===0);
+  portrait.classList.remove('is-hit');
+  void portrait.offsetWidth;
+  portrait.classList.add('is-hit');
+}
+
 function renderDictRun(){
   const d = state.dict;
   const wrap = document.createElement('div');
   wrap.innerHTML = `
+    ${renderRouteBoss(d.celesteRun?.stage)}
     <div class="session-head">
       <div>
         <h2 style="margin:0;">🎧 听写</h2>
@@ -4720,7 +4761,9 @@ function repaintProgress(){
   const bar = document.querySelector('.bar-fill');
   const cnt = document.querySelector('.count');
   if(bar) bar.style.width = pct(done, d.queue.length) + '%';
-  if(cnt) cnt.textContent = `${d.results.filter(r=>r.correct).length} 对 / ${done} 已答 · 共 ${d.queue.length}`;
+  const correct = d.results.filter(r=>r.correct).length;
+  if(cnt) cnt.textContent = `${correct} 对 / ${done} 已答 · 共 ${d.queue.length}`;
+  updateRouteBoss(correct);
 }
 
 async function finishDictation(){
@@ -8369,6 +8412,8 @@ function renderCelesteStudy(){
 const ROUTE_GAMES = {
   match:'秘境连连看', memory:'宝箱记忆翻卡', letters:'符文填字母', monster:'怪兽守卫战'
 };
+const ROUTE_BOSS_QUESTIONS = 20;
+const ROUTE_BOSS_HP = 18;
 const ROUTE_STAR_TARGET = 3;
 const ROUTE_STAR_ACCURACY = 80;
 const ROUTE_MATCH_PAGE_SIZE = 5;
@@ -8712,7 +8757,11 @@ function renderCelesteUnit(){
 function startCelesteAttempt(words, mode, run){
   state.dictCfg.hint = false;
   state.dictCfg.sentCn = run.stage !== 'skip';
-  startDictation(shuffle(words.slice()), mode, celesteNodeLabel(run.ui), run);
+  const pool = shuffle(words.filter(word=>mode!=='sent' || sentEligible(word)));
+  if(!pool.length){ toast('本单元暂时没有可用题目。'); return; }
+  const boss = run.stage==='choice' || run.stage==='spell';
+  const questions = boss ? Array.from({length:ROUTE_BOSS_QUESTIONS},(_,i)=>pool[i % pool.length]) : pool;
+  startDictation(questions, mode, celesteNodeLabel(run.ui), run);
 }
 
 function finishCelesteAttempt(d){
@@ -8733,11 +8782,11 @@ function finishCelesteAttempt(d){
     }
     message = passed ? '跳关成功，下一关已解锁。' : '跳关需要至少 85% 正确率。可以练习错词后再挑战。';
   }else if(stage !== 'practice'){
-    if(finished && correct === total){
+    if(finished && correct >= ROUTE_BOSS_HP){
       earned = progress[stage] ? 1 : CELESTE_COINS[d.mode];
       progress[stage] = true;
       message = celesteCleared(ui) ? '单元已点亮！' : '小 Boss 已击败，大 Boss 的门已解锁！';
-    }else message = '全对才能领奖。可以先练错词，再重做这一项。';
+    }else message = '答对 18 题才能击败 Boss。可以先练错词，再回来挑战。';
   }
   celeste.units[`${celeste.sid}:${celeste.bi}:${ui}`] = progress;
   celeste.coins += earned;
