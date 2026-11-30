@@ -978,7 +978,15 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .route-monster-stage{display:grid;justify-items:center;background:radial-gradient(ellipse at center bottom,#d4bd8b,#edf1d8 70%);
   border:1px solid #d4c69d;border-radius:18px;padding:8px;margin:12px 0;}
 .route-monster{width:min(46vw,160px);background-position:0 100%;animation:route-monster-idle 2s ease-in-out infinite;}
-.route-monster[data-hit]{background-position:100% 100%;animation:route-monster-hit .48s ease-out;}
+.route-monster[data-damage="1"],.route-monster[data-damage="2"]{
+  background-image:url("/vocab/assets/route-monster-bandages.png");background-size:200% 100%;background-position:0 0;
+}
+.route-monster[data-damage="2"]{background-position:100% 0;}
+.route-monster[data-hit]{animation:route-monster-hit .48s ease-out;}
+.route-monster[data-damage="3"]{background:url("/vocab/assets/route-monster-grave.png") center / contain no-repeat;animation:route-monster-fade .45s ease-out both;}
+@keyframes route-monster-fade{from{opacity:.35;transform:scale(.8);}to{opacity:1;transform:scale(1);}}
+.route-star-earned{color:#956009;font-weight:750;}
+.route-star-earned span{font-size:1.4em;}
 .route-meters{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;font-weight:700;color:#3b4835;}
 .route-meters progress{display:block;accent-color:#456f47;width:100px;}
 @keyframes route-chest-open{from{transform:scale(.85);}to{transform:scale(1);}}
@@ -8364,7 +8372,7 @@ function updateRouteGame(game){
   if(routeGameComplete(game) && !game.result){
     const progress = celesteProgress(celesteUnit);
     const accuracy = Math.floor(game.correct * 100 / game.attempts);
-    const passed = accuracy >= ROUTE_STAR_ACCURACY;
+    const passed = game.mode === 'monster' || accuracy >= ROUTE_STAR_ACCURACY;
     const previousStars = routeStarCount(progress);
     if(passed && !progress.games?.[game.mode]){
       progress.games = { ...progress.games, [game.mode]:true };
@@ -8398,6 +8406,7 @@ function renderRouteGame(){
   const complete = routeGameComplete(game);
   const letterIndex = word.w.search(/[a-z]/i);
   const memory = game.mode === 'memory';
+  const monsterLabel = ['苔石怪兽','贴着一枚创可贴的苔石怪兽','贴着两枚创可贴、正在生气的苔石怪兽','苔石怪兽的石墓'][game.hits];
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
   const cards = list=>list.map(card=>{
@@ -8417,14 +8426,15 @@ function renderRouteGame(){
     <h1>${ROUTE_GAMES[game.mode]}</h1>
     <div class="card celeste-stage route-game-card">
       ${game.mode==='monster' ? `<div class="route-monster-stage">
-        <span class="route-art route-monster" role="img" aria-label="${game.hit?'苔石怪兽被击中':'苔石怪兽'}" ${game.hit?'data-hit':''}></span>
+        <span class="route-art route-monster" role="img" aria-label="${monsterLabel}" data-damage="${game.hits}" ${game.hit?'data-hit':''}></span>
         <div class="route-meters">
           <label>怪兽生命 ${3-game.hits} / 3<progress max="3" value="${3-game.hits}"></progress></label>
           <label>能量 ${game.energy} / 2<progress max="2" value="${game.energy}"></progress></label>
         </div>
       </div>` : ''}
-      ${complete ? `<h2>小游戏完成！正确率 ${game.result.accuracy}%</h2>
-        <p>${game.result.earned ? '点亮一颗五角星！' : game.result.passed ? '达到三星挑战标准。' : '正确率达到 80% 可点亮星星，再试一次吧。'}</p>` : pairGame ? `
+      ${complete ? `<h2>${game.mode==='monster'?'怪兽已被击败！':'小游戏完成！'}正确率 ${game.result.accuracy}%</h2>
+        ${game.result.earned ? '<p class="route-star-earned"><span aria-hidden="true">★</span> 获得一颗星星！</p>' :
+          `<p>${game.result.passed ? '本游戏已达标。' : '正确率达到 80% 可点亮星星，再试一次吧。'}</p>`}` : pairGame ? `
         <p>找出英文单词和中文词义的配对。已找到 ${pairs} / ${game.words.length}。</p>
         ${game.mode==='match'
           ? `<div class="route-match"><div><strong>英文单词</strong>${cards(game.cards.filter(c=>c.side==='en'))}</div><div><strong>中文词义</strong>${cards(game.cards.filter(c=>c.side==='zh'))}</div></div>`
@@ -8508,20 +8518,16 @@ function renderRouteGame(){
   if(attack) attack.onclick = ()=>{
     game.hits++;
     game.energy = 0;
-    game.hit = true;
+    game.hit = game.hits < 3;
     game.message = '击中了怪兽！';
     updateRouteGame(game);
     clearTimeout(game.hitTimer);
+    if(game.hits===3) return;
     game.hitTimer = setTimeout(()=>{
       if(routeGame!==game) return;
       game.hit = false;
-      wrapHitReset();
+      document.querySelector('.route-monster')?.removeAttribute('data-hit');
     },500);
-  };
-  const wrapHitReset = ()=>{
-    const monster = document.querySelector('.route-monster');
-    monster?.removeAttribute('data-hit');
-    monster?.setAttribute('aria-label','苔石怪兽');
   };
   return wrap;
 }
@@ -8585,7 +8591,7 @@ function renderCelesteUnit(){
       <div class="route-stars" role="img" aria-label="已点亮 ${stars} / ${ROUTE_STAR_TARGET} 颗星">${Array.from({length:ROUTE_STAR_TARGET},(_,index)=>
         `<span class="${index<stars?'is-lit':''}" aria-hidden="true">${index<stars?'★':'☆'}</span>`
       ).join('')}</div>
-      <p>${ready?'不同小游戏正确率达到 80% 各点亮一颗星，集齐三颗星解锁小 Boss。':'看完闯关秘籍后可试玩。'}</p>
+      <p>${ready?'击败怪兽或在其他小游戏中达到 80%，各点亮一颗星。集齐三颗星解锁小 Boss。':'看完闯关秘籍后可试玩。'}</p>
       <div class="celeste-actions">${Object.entries(ROUTE_GAMES).map(([id,name])=>
         `<button class="btn btn-outline" data-route-game="${id}" ${ready?'':'disabled'}>${name}${progress.games?.[id]?' ✓':''}</button>`).join('')}</div>
     </div>
