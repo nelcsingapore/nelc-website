@@ -1020,6 +1020,9 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .route-manual[data-studied] img{filter:drop-shadow(0 0 7px #d8a044aa);opacity:1;}
 .route-stars{display:flex;gap:8px;font-size:36px;line-height:1.2;color:#886b32;}
 .route-stars .is-lit{color:#b7780a;}
+.route-boss-heading{display:flex;align-items:center;gap:12px;margin-bottom:5px;}
+.route-boss-heading img{display:block;width:clamp(60px,19vw,96px);height:auto;object-fit:contain;}
+.route-boss-heading[data-boss="large"] img{width:clamp(82px,23vw,120px);}
 .route-door{display:grid;justify-items:center;gap:6px;background:#f8f0dc;}
 .route-door-frame{display:block;width:38px;height:48px;border:3px solid #9d723d;border-radius:16px 16px 3px 3px;
   background:radial-gradient(circle at 74% 60%,#d8b66b 0 2px,transparent 3px),linear-gradient(90deg,#6b492d,#99724b);}
@@ -8665,12 +8668,18 @@ function renderCelesteUnit(){
         `<button class="btn btn-outline" data-route-game="${id}" ${ready?'':'disabled'}>${name}${progress.games?.[id]?' ✓':''}</button>`).join('')}</div>
     </div>
     <div class="card celeste-stage">
-      <h2>小 Boss ${progress.choice?'✓':''}</h2>
+      <div class="route-boss-heading">
+        <img src="/vocab/assets/route-boss-owl.png" alt="羽毛猫头鹰" width="333" height="360">
+        <h2>小 Boss ${progress.choice?'✓':''}</h2>
+      </div>
       <p>${bossReady?'两扇门选一扇，打开后揭晓选词义题型。':'集齐三颗星后即可开门。'}</p>
       <div class="celeste-actions">${bossDoors('choice',bossReady)}</div>
     </div>
     <div class="card celeste-stage">
-      <h2>大 Boss ${progress.spell?'✓':''}</h2>
+      <div class="route-boss-heading" data-boss="large">
+        <img src="/vocab/assets/route-boss-rhino.png" alt="铜甲犀牛" width="420" height="391">
+        <h2>大 Boss ${progress.spell?'✓':''}</h2>
+      </div>
       <p>${progress.choice || progress.skip ? '三扇门选一扇，打开后揭晓拼写题型。' : '打败小 Boss，解锁三扇门。'}</p>
       <div class="celeste-actions">${bossDoors('spell',ready && (progress.choice || progress.skip))}</div>
       ${!canListen ? '<p>当前浏览器不支持语音，机关会使用文字题。</p>' : ''}
