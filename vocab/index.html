@@ -8369,6 +8369,7 @@ const ROUTE_GAMES = {
 const ROUTE_STAR_TARGET = 3;
 const ROUTE_STAR_ACCURACY = 80;
 const ROUTE_MATCH_PAGE_SIZE = 5;
+const ROUTE_MEMORY_SECONDS = 60;
 let routeGame;
 
 function loadMatchPage(game){
@@ -8390,10 +8391,14 @@ function routeGameComplete(game){
 }
 
 function updateRouteGame(game){
-  if(routeGameComplete(game) && !game.result){
+  const timedOut = game.mode==='memory' && Date.now()>=game.deadline;
+  if((routeGameComplete(game) || timedOut) && !game.result){
+    clearInterval(game.clock);
     const progress = celesteProgress(celesteUnit);
-    const accuracy = Math.floor(game.correct * 100 / game.attempts);
-    const passed = game.mode === 'monster' || accuracy >= ROUTE_STAR_ACCURACY;
+    const accuracy = game.mode==='memory' ? null : Math.floor(game.correct * 100 / game.attempts);
+    const passed = game.mode==='memory' ? !timedOut :
+      game.mode==='monster' || accuracy>=ROUTE_STAR_ACCURACY;
+    if(timedOut) game.message = '';
     const previousStars = routeStarCount(progress);
     if(passed && !progress.games?.[game.mode]){
       progress.games = { ...progress.games, [game.mode]:true };
@@ -8413,6 +8418,15 @@ function startRouteGame(mode, words){
     picked:[], matched:new Set(), index:0, energy:0, hits:0, attempts:0, correct:0, message:'', locked:false };
   if(mode==='memory'){
     routeGame.cards = shuffle(routeGame.words.flatMap((_,id)=>[{id,side:'en'},{id,side:'zh'}]));
+    const game = routeGame;
+    game.deadline = Date.now() + ROUTE_MEMORY_SECONDS * 1000;
+    game.clock = setInterval(()=>{
+      if(routeGame!==game || game.result){ clearInterval(game.clock); return; }
+      const seconds = Math.ceil((game.deadline - Date.now()) / 1000);
+      if(Date.now()>=game.deadline){ updateRouteGame(game); return; }
+      const timer = document.querySelector('#routeMemoryTimer');
+      if(timer) timer.textContent = seconds;
+    },200);
   }else if(mode==='match'){
     routeGame.pages = [];
     for(let start=0; start<shuffled.length; start+=ROUTE_MATCH_PAGE_SIZE){
@@ -8430,7 +8444,7 @@ function renderRouteGame(){
   const pairGame = game.mode==='match' || game.mode==='memory';
   const word = game.words[game.index % game.words.length];
   const pairs = game.matched.size;
-  const complete = routeGameComplete(game);
+  const complete = Boolean(game.result);
   const letterIndex = word.w.search(/[a-z]/i);
   const memory = game.mode === 'memory';
   const match = game.mode === 'match';
@@ -8454,6 +8468,7 @@ function renderRouteGame(){
   wrap.innerHTML = `<button class="btn-ghost" id="gameBack">← 返回本关</button>
     <h1>${ROUTE_GAMES[game.mode]}</h1>
     <div class="card celeste-stage route-game-card">
+      ${memory && !complete ? `<p>剩余 <strong id="routeMemoryTimer" role="timer">${Math.max(0,Math.ceil((game.deadline-Date.now())/1000))}</strong> 秒 · 限时内配完即可得星</p>` : ''}
       ${match ? `<p>第 ${game.page+1} / ${game.pages.length} 页</p>
         <div class="route-match-progress">${game.pages.map((words,index)=>`
           <progress aria-label="第 ${index+1} 页配对进度" max="${words.length}"
@@ -8465,9 +8480,10 @@ function renderRouteGame(){
           <label>能量 ${game.energy} / 2<progress max="2" value="${game.energy}"></progress></label>
         </div>
       </div>` : ''}
-      ${complete ? `<h2>${game.mode==='monster'?'怪兽已被击败！':'小游戏完成！'}正确率 ${game.result.accuracy}%</h2>
+      ${complete ? `<h2>${memory ? (game.result.passed?'限时配对完成！':'时间到！') :
+          `${game.mode==='monster'?'怪兽已被击败！':'小游戏完成！'}正确率 ${game.result.accuracy}%`}</h2>
         ${game.result.earned ? '<p class="route-star-earned"><span aria-hidden="true">★</span> 获得一颗星星！</p>' :
-          `<p>${game.result.passed ? '本游戏已达标。' : '正确率达到 80% 可点亮星星，再试一次吧。'}</p>`}` : pairGame ? `
+          `<p>${game.result.passed ? '本游戏已达标。' : memory ? '可以再玩一次，试着在限时内配完。' : '正确率达到 80% 可点亮星星，再试一次吧。'}</p>`}` : pairGame ? `
         <p>找出英文单词和中文词义的配对。已找到 ${pairs} / ${game.words.length}。</p>
         ${game.mode==='match'
           ? `<div class="route-match"><div><strong>英文单词</strong>${cards(game.cards.filter(c=>c.side==='en'))}</div><div><strong>中文词义</strong>${cards(game.cards.filter(c=>c.side==='zh'))}</div></div>`
@@ -8491,6 +8507,7 @@ function renderRouteGame(){
     </div>`;
   const back = ()=>{
     clearTimeout(game.hitTimer);
+    clearInterval(game.clock);
     routeGame = null;
     state.screen = 'celesteUnit';
     render();
@@ -8513,12 +8530,13 @@ function renderRouteGame(){
   wrap.querySelectorAll('[data-card]').forEach(button=>button.onclick = ()=>{
     const index = Number(button.dataset.card);
     const card = game.cards[index];
+    if(memory && Date.now()>=game.deadline){ updateRouteGame(game); return; }
     if(game.locked || game.picked.includes(index)) return;
     if(game.mode==='match' && game.picked.length && game.cards[game.picked[0]].side===card.side){
       game.picked = [index];
     }else game.picked.push(index);
     if(game.picked.length===2){
-      game.attempts++;
+      if(!memory) game.attempts++;
       const first = game.cards[game.picked[0]];
       const oppositeSides = first.side!==card.side;
       const english = first.side==='en' ? first : card;
@@ -8531,7 +8549,7 @@ function renderRouteGame(){
           original.id = chinese.id;
           chinese.id = english.id;
         }
-        game.correct++;
+        if(!memory) game.correct++;
         game.matched.add(english.id);
         game.picked = [];
         game.message = '配对成功！';
@@ -8539,7 +8557,7 @@ function renderRouteGame(){
         game.locked = true;
         game.message = '再找找看。';
         setTimeout(()=>{
-          if(routeGame!==game) return;
+          if(routeGame!==game || game.result) return;
           game.picked = [];
           game.locked = false;
           render();
@@ -8642,7 +8660,7 @@ function renderCelesteUnit(){
       <div class="route-stars" role="img" aria-label="已点亮 ${stars} / ${ROUTE_STAR_TARGET} 颗星">${Array.from({length:ROUTE_STAR_TARGET},(_,index)=>
         `<span class="${index<stars?'is-lit':''}" aria-hidden="true">${index<stars?'★':'☆'}</span>`
       ).join('')}</div>
-      <p>${ready?'击败怪兽或在其他小游戏中达到 80%，各点亮一颗星。集齐三颗星解锁小 Boss。':'看完闯关秘籍后可试玩。'}</p>
+      ${ready?'':'<p>看完闯关秘籍后可试玩。</p>'}
       <div class="celeste-actions">${Object.entries(ROUTE_GAMES).map(([id,name])=>
         `<button class="btn btn-outline" data-route-game="${id}" ${ready?'':'disabled'}>${name}${progress.games?.[id]?' ✓':''}</button>`).join('')}</div>
     </div>
