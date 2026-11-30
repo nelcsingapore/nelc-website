@@ -931,7 +931,7 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
   width:max-content;min-width:120px;padding:8px 18px;margin:10px 0;border-radius:18px;
   color:var(--route-ink);background:var(--route-light);border:1px solid var(--route);}
 .celeste-figure{position:relative;width:80px;height:68px;text-align:center;}
-.celeste-character{font-size:48px;line-height:1.2;}
+.celeste-character{display:inline-flex;white-space:nowrap;font-size:48px;line-height:1.2;}
 .celeste-clothes,.celeste-gear{position:absolute;font-size:23px;line-height:1;bottom:0;}
 .celeste-clothes{left:28px;}
 .celeste-gear{right:-5px;}
@@ -8061,7 +8061,14 @@ const CELESTE_CATALOG = [
     { id:'explorer', name:'小小探险家', icon:'🧑‍🌾', price:0 },
     { id:'ranger', name:'森林游侠', icon:'🧝', price:20 },
     { id:'knight', name:'王冠骑士', icon:'🤴', price:45 },
-    { id:'mage', name:'星光法师', icon:'🧙', price:75 }
+    { id:'mage', name:'星光法师', icon:'🧙', price:75 },
+    { id:'duckling', name:'小黄鸭', icon:'🐤', price:15 },
+    { id:'princess', name:'小公主', icon:'👸', price:25 },
+    { id:'prince', name:'小王子', icon:'🫅', price:30 },
+    { id:'antenna-alien', name:'天线星宝', icon:'👽', price:35 },
+    { id:'blue-cat', name:'蓝耳小猫', icon:'🐈', price:40 },
+    { id:'thunder-squirrel', name:'闪电松鼠', icon:'🐿️⚡', price:55 },
+    { id:'moon-bunny', name:'月夜兔', icon:'🐰🌙', price:65 }
   ] },
   { slot:'gear', label:'装备', items:[
     { id:'none', name:'空手', icon:'', price:0 },
