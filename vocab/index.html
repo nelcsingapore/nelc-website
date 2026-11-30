@@ -9,7 +9,7 @@ const practiceStudentId = new URLSearchParams(location.search).get('practice');
 const PRACTICE_STUDENTS = new Map([
   ['celeste', { name:'Celeste', saveKey:'nelc_celeste_path_v1' }],
   ['pengyu', { name:'Pengyu', saveKey:'nelc_pengyu_path_v1' }],
-  ['jessie', { name:'Jessie', saveKey:'nelc_jessie_path_v1' }]
+  ['jessie', { name:'Jesse', saveKey:'nelc_jessie_path_v1' }]
 ]);
 const PRACTICE_STUDENT = PRACTICE_STUDENTS.get(practiceStudentId);
 if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8318,6 +8318,10 @@ function celesteArtwork(slot, item, className=''){
     style="background-position:${x}% ${y}%" aria-hidden="true"></span>`;
 }
 
+function celesteCharacterName(character){
+  return character.id==='explorer' ? PRACTICE_STUDENT.name : character.name;
+}
+
 function celesteAvatar(){
   const character = celesteWorn('character');
   const gear = celesteWorn('gear');
@@ -8327,7 +8331,8 @@ function celesteAvatar(){
     .find(category=>category.slot==='clothes').items[0] : equippedClothes;
   const motion = celesteWorn('motion');
   const mount = celesteWorn('mount');
-  const description = [character, clothes, gear, mount, motion].map(item=>item.name).join('、');
+  const characterName = celesteCharacterName(character);
+  const description = [characterName, ...[clothes, gear, mount, motion].map(item=>item.name)].join('、');
   return `<div class="celeste-avatar" role="img" aria-label="${description}">
     <div class="celeste-figure" data-motion="${motion.id}" aria-hidden="true">
       ${celesteArtwork('character', explorerSuit ? clothes : character, 'celeste-character')}
@@ -8335,7 +8340,7 @@ function celesteAvatar(){
       ${gear.id !== 'none' ? celesteArtwork('gear', gear, 'celeste-gear') : ''}
     </div>
     ${mount.id !== 'none' ? celesteArtwork('mount', mount, 'celeste-mount') : ''}
-    <strong aria-hidden="true">${character.name}</strong>
+    <strong aria-hidden="true">${esc(characterName)}</strong>
   </div>`;
 }
 
@@ -8896,11 +8901,11 @@ function renderCelesteShop(){
               <img src="${item.image}" alt="" loading="lazy" decoding="async">
             </div>`
           : `<div class="celeste-preview celeste-illustration">${celesteArtwork(slot, item)}</div>`}
-        <h2>${item.name}</h2>
+        <h2>${esc(slot==='character' ? celesteCharacterName(item) : item.name)}</h2>
         ${item.details?`<p>${item.details}</p>`:''}
         <button class="btn btn-outline" data-item="${item.id}" ${skinSlot ? `data-skin="${item.id}"` : ''}
           ${selected || !canWear || (!owned && celeste.coins<item.price)?'disabled':''}>
-          ${!canWear?'仅限小小探险家':selected?'使用中':owned?'使用':`购买 · ${item.price} 金币`}
+          ${!canWear?'仅限默认人物':selected?'使用中':owned?'使用':`购买 · ${item.price} 金币`}
         </button>
       </div>`;
     }).join('')}</div>`;
