@@ -1,0 +1,197 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NELC 不规则动词练习</title>
+<style>
+:root{color-scheme:light;--dark:#182a4c;--blue:#304cc1;--line:#dce3f4;--pale:#eef2ff;--muted:#566580}
+*{box-sizing:border-box}body{margin:0;background:#f5f7fd;color:var(--dark);font:16px/1.55 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:22px clamp(12px,4vw,40px) 48px}header{font-weight:800;letter-spacing:.06em;margin-bottom:12px}.hero{background:linear-gradient(120deg,#182a56,#344ac6);color:white;border-radius:23px;padding:clamp(18px,5vw,36px);display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}.hero h1{font-size:clamp(25px,5.5vw,43px);margin:0;line-height:1.2}.hero p{margin:8px 0 0;color:#e0e7ff}.example{background:#ffffff18;border:1px solid #ffffff45;border-radius:15px;padding:8px 17px;font-weight:800;font-size:clamp(16px,3vw,23px);white-space:nowrap}.levels,.tabs,.controls{display:flex;gap:8px;flex-wrap:wrap}.levels{margin:16px 0 9px}.tabs{margin:0 0 15px}button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:11px;background:white;padding:8px 14px;font-weight:700}button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7e8aff;outline-offset:2px}button[aria-pressed=true],.primary{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{cursor:default;opacity:.5}.panel{background:white;border:1px solid var(--line);border-radius:20px;padding:clamp(13px,4vw,27px)}h2{margin:0;font-size:24px}.muted{color:var(--muted)}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.pill{background:var(--pale);font-weight:700;padding:3px 11px;border-radius:30px}.card{width:100%;min-height:200px;margin:12px 0;display:grid;justify-items:center;align-content:center;gap:5px;background:var(--pale)}.word{font-size:clamp(31px,7vw,54px);line-height:1.1;font-weight:850}.forms{font-size:clamp(17px,4vw,26px);color:#273da0}.question{margin:10px 0 15px;padding:14px;border-radius:12px;background:var(--pale)}.question b{font-size:31px}.answers{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:13px}label{display:grid;gap:4px;font-weight:700}input,select{background:white;border:1px solid #abb8d1;border-radius:8px;padding:9px;min-width:0;width:100%}input[readonly]{background:#f4f6fc}.status{margin:10px 0;min-height:24px;font-weight:750}.ok{color:#176947}.bad{color:#963c22}.tablewrap{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:8px 9px;border-bottom:1px solid var(--line)}th{background:var(--pale)}td:first-child{font-weight:800}.tag{font-size:12px}.special{background:#fff6dc;padding:10px 14px;border-radius:10px;margin:12px 0}.special p{margin:5px 0}.small{font-size:13px}.score{font-size:36px;font-weight:850}
+@media(max-width:460px){.hero{gap:12px}.answers{grid-template-columns:1fr}button{padding:8px 11px}th,td{padding:7px 5px;font-size:14px}}
+
+[hidden]{display:none!important}.arena{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:#fff0dc;border-radius:15px;padding:13px 16px;margin:12px 0}.arena strong{display:block}.monster{font-size:clamp(44px,12vw,78px);line-height:1.05}.meters{display:grid;gap:4px}.meters label{display:grid;grid-template-columns:7em minmax(65px,1fr);align-items:center;font-size:14px}meter{width:100%;height:20px;accent-color:#304cc1}.attack{background:#ffe094;border-color:#e5b650;color:#432d08}.victory{background:#e1f4e9;padding:20px;border-radius:15px;margin:12px 0}
+
+.arena{position:relative;isolation:isolate;overflow:hidden;min-height:190px;display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,38%);background:linear-gradient(145deg,#1c2255,#463194 70%,#7750a9);color:#fff;padding:16px;border:1px solid #423682}
+.arena::before{content:'';position:absolute;z-index:-1;inset:auto -6% -70% -6%;height:135%;border-radius:50%;background:#171d4d66;box-shadow:0 -14px 0 #aebaff24}
+.meters{z-index:2;gap:9px;align-self:start}.meters label{color:#f0eaff;grid-template-columns:1fr;gap:2px}.meter{height:9px;background:#151943;border-radius:20px;overflow:hidden}.meter>i{display:block;height:100%;width:var(--fill);border-radius:inherit;background:linear-gradient(90deg,#ff8cab,#ffb4b7);transition:width .35s}.meter.energy>i{background:linear-gradient(90deg,#60deff,#dcfbff)}
+.sprite{align-self:center;justify-self:center;width:clamp(76px,20vw,139px);position:relative;aspect-ratio:1;display:grid;place-items:center}.sprite::after{content:'';position:absolute;bottom:0;width:85%;height:12%;border-radius:50%;background:#17143c66;filter:blur(3px)}
+.creature{position:relative;z-index:1;width:83%;height:70%;margin-bottom:10%;border-radius:48% 50% 37% 40%;background:radial-gradient(circle at 30% 18%,#dcbfff,#a16aff 47%,#6546ca);box-shadow:inset 0 -9px 0 #5932aa66,0 0 24px #b49bff70;animation:bob 2.6s ease-in-out infinite}
+.creature::before,.creature::after{content:'';position:absolute;top:-13%;width:27%;height:36%;border-radius:70% 8% 58% 40%;background:#bf98ff;z-index:-1}.creature::before{left:12%;transform:rotate(-33deg)}.creature::after{right:12%;transform:rotate(33deg) scaleX(-1)}
+.eyes{position:absolute;top:31%;left:18%;right:18%;display:flex;justify-content:space-between}.eyes i{width:34%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 56% 50%,#231544 32%,#fff 35%);box-shadow:0 2px 0 #50317f88}.mouth{position:absolute;left:40%;right:40%;top:62%;height:13%;border-radius:0 0 90% 90%;background:#45215e}
+.orb,.impact,.stars{position:absolute;pointer-events:none;opacity:0}.orb{left:15%;bottom:18%;z-index:4;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 0 16px 7px #75eaff, -16px 0 22px 5px #71a4ff}.impact{right:10%;top:44%;z-index:4;width:54px;height:54px;border-radius:50%;border:5px solid #f4faff;box-shadow:0 0 16px #72e9ff}.stars{z-index:5;inset:12px 15px auto;text-align:center;color:#ffea8e;font-weight:bold;letter-spacing:12px}
+.arena[data-motion="charge"] .energy{animation:charge .52s ease-out}.arena[data-ready="true"] .energy{box-shadow:0 0 13px #79eaffb0}.arena[data-motion="strike"] .orb{animation:cast .43s ease-in forwards}.arena[data-motion="strike"] .impact{animation:burst .45s .35s ease-out both}.arena[data-motion="strike"] .creature{animation:hit .45s .34s both}.arena[data-motion="victory"] .stars{animation:cheer .7s both}.arena[data-motion="victory"] .sprite{animation:prize .46s ease-out}.attack{box-shadow:0 3px 0 #dba938}.attack:active{transform:translateY(2px)}
+@keyframes bob{50%{transform:translateY(-8%)}}@keyframes charge{35%{box-shadow:0 0 19px 4px #77eaff;transform:scaleY(1.24)}}@keyframes cast{0%{opacity:0;left:15%;bottom:18%;scale:.3}18%{opacity:1}85%{opacity:1}100%{opacity:0;left:78%;bottom:49%;scale:1.25}}@keyframes burst{0%{opacity:1;scale:.35}100%{opacity:0;scale:2.1}}@keyframes hit{0%,100%{transform:none}20%{transform:translateX(11px) rotate(9deg);filter:brightness(1.9)}45%{transform:translateX(-7px) rotate(-6deg)}70%{transform:translateX(4px)}}@keyframes prize{0%{scale:.65;transform:translateY(12px)}65%{scale:1.13}100%{scale:1;transform:none}}@keyframes cheer{0%{opacity:0;transform:translateY(25px) scale(.6)}45%{opacity:1}100%{opacity:0;transform:translateY(-15px) scale(1.16)}}
+@media(prefers-reduced-motion:reduce){.arena *, .attack{animation:none!important;transition:none!important}}
+
+.damage{position:absolute;z-index:6;right:5%;top:20%;opacity:0;pointer-events:none;color:#fff3a8;font-size:clamp(22px,5vw,39px);font-weight:900;text-shadow:0 2px 4px #291958}
+.arena[data-motion="strike"] .damage{animation:damage-float .55s .34s ease-out both}
+.creature[data-hp="2"] .mouth,.creature[data-hp="1"] .mouth{border:3px solid #45215e;border-bottom:0;border-radius:90% 90% 0 0;background:none}
+.creature[data-hp="1"]{background:radial-gradient(circle at 30% 18%,#cdb1f4,#8e65d1 47%,#6243aa)}
+.bandage{position:absolute;left:5%;top:20%;width:27%;height:14%;border-radius:4px;background:#ffde9e;border:1px solid #c48b60;transform:rotate(-25deg)}
+.bandage::before{content:'';position:absolute;inset:1px 32%;background:#fff0ce;border-radius:2px}.bandage.second{left:auto;right:7%;top:69%;transform:rotate(25deg)}
+@keyframes damage-float{0%{opacity:0;transform:translateY(8px) scale(.7)}25%,70%{opacity:1}100%{opacity:0;transform:translateY(-26px) scale(1.09)}}
+</style>
+<main><header>NELC 英语练习</header><section class="hero"><div><h1>不规则动词</h1><p>Irregular Verbs · 原形、过去式、过去分词</p></div><div class="example" lang="en">write → wrote → written</div></section>
+<nav class="levels" id="levels" aria-label="常用度"></nav><nav class="tabs" id="tabs" aria-label="学习方式"></nav>
+<section id="panel" class="panel"></section></main>
+<script>
+const rows=[["be", "was/were", "been", "是；处于", 0], ["beat", "beat", "beaten", "击打；打败", 1], ["become", "became", "become", "变成", 0], ["begin", "began", "begun", "开始", 0], ["bend", "bent", "bent", "弯曲", 2], ["bite", "bit", "bitten", "咬", 1], ["blow", "blew", "blown", "吹", 1], ["break", "broke", "broken", "打破", 0], ["bring", "brought", "brought", "带来", 0], ["build", "built", "built", "建造", 0], ["burn", "burned/burnt", "burned/burnt", "燃烧", 1], ["burst", "burst", "burst", "爆裂", 2], ["buy", "bought", "bought", "购买", 0], ["can", "could", "been able", "能；会", 0], ["catch", "caught", "caught", "接住；赶上", 1], ["choose", "chose", "chosen", "选择", 0], ["come", "came", "come", "来", 0], ["cost", "cost", "cost", "花费", 1], ["cut", "cut", "cut", "切", 0], ["dig", "dug", "dug", "挖", 2], ["do", "did", "done", "做", 0], ["draw", "drew", "drawn", "画", 0], ["dream", "dreamed/dreamt", "dreamed/dreamt", "做梦", 1], ["drink", "drank", "drunk", "喝", 0], ["drive", "drove", "driven", "驾驶", 0], ["eat", "ate", "eaten", "吃", 0], ["fall", "fell", "fallen", "落下", 0], ["feed", "fed", "fed", "喂养", 1], ["feel", "felt", "felt", "感觉", 0], ["fight", "fought", "fought", "打斗", 1], ["find", "found", "found", "找到", 0], ["fly", "flew", "flown", "飞", 1], ["forget", "forgot", "forgotten", "忘记", 0], ["forgive", "forgave", "forgiven", "原谅", 2], ["freeze", "froze", "frozen", "结冰", 2], ["get", "got", "got/gotten", "得到", 0], ["give", "gave", "given", "给", 0], ["go", "went", "gone", "去", 0], ["grow", "grew", "grown", "生长", 1], ["hang", "hung", "hung", "悬挂", 2], ["have", "had", "had", "有", 0], ["hear", "heard", "heard", "听见", 0], ["hide", "hid", "hidden", "藏", 1], ["hit", "hit", "hit", "击中", 1], ["hold", "held", "held", "握住", 0], ["hurt", "hurt", "hurt", "伤害", 1], ["keep", "kept", "kept", "保持", 0], ["kneel", "knelt/kneeled", "knelt/kneeled", "跪下", 2], ["know", "knew", "known", "知道", 0], ["lay", "laid", "laid", "放置；产卵", 2], ["lead", "led", "led", "带领", 1], ["learn", "learned/learnt", "learned/learnt", "学习", 0], ["leave", "left", "left", "离开", 0], ["lend", "lent", "lent", "借出", 1], ["let", "let", "let", "让；允许", 0], ["lie", "lay", "lain", "躺", 2], ["light", "lit/lighted", "lit/lighted", "点亮", 2], ["lose", "lost", "lost", "丢失", 0], ["make", "made", "made", "制作", 0], ["mean", "meant", "meant", "意思是", 0], ["meet", "met", "met", "见面", 0], ["must", "had to", "had to", "必须", 0], ["pay", "paid", "paid", "付钱", 0], ["put", "put", "put", "放", 0], ["read", "read", "read", "阅读", 0], ["ride", "rode", "ridden", "骑", 1], ["ring", "rang", "rung", "响铃", 1], ["rise", "rose", "risen", "升起", 2], ["run", "ran", "run", "跑", 0], ["say", "said", "said", "说", 0], ["see", "saw", "seen", "看见", 0], ["sell", "sold", "sold", "卖", 1], ["send", "sent", "sent", "发送", 0], ["set", "set", "set", "设置", 1], ["shake", "shook", "shaken", "摇动", 1], ["shine", "shone/shined", "shone/shined", "发光", 2], ["shoot", "shot", "shot", "射击", 2], ["show", "showed", "shown/showed", "展示", 0], ["shut", "shut", "shut", "关上", 1], ["sing", "sang", "sung", "唱歌", 1], ["sink", "sank", "sunk", "下沉", 2], ["sit", "sat", "sat", "坐", 0], ["sleep", "slept", "slept", "睡觉", 0], ["slide", "slid", "slid", "滑动", 2], ["smell", "smelled/smelt", "smelled/smelt", "闻", 1], ["speak", "spoke", "spoken", "说话", 0], ["spend", "spent", "spent", "花费；度过", 1], ["spill", "spilled/spilt", "spilled/spilt", "洒出", 2], ["spoil", "spoiled/spoilt", "spoiled/spoilt", "弄坏", 2], ["stand", "stood", "stood", "站立", 0], ["steal", "stole", "stolen", "偷", 1], ["stick", "stuck", "stuck", "粘；卡住", 2], ["swim", "swam", "swum", "游泳", 1], ["take", "took", "taken", "拿；带走", 0], ["teach", "taught", "taught", "教", 0], ["tear", "tore", "torn", "撕", 2], ["tell", "told", "told", "告诉", 0], ["think", "thought", "thought", "想", 0], ["throw", "threw", "thrown", "扔", 1], ["understand", "understood", "understood", "理解", 0], ["wake", "woke", "woken", "醒来", 1], ["wear", "wore", "worn", "穿戴", 0], ["win", "won", "won", "赢", 0], ["write", "wrote", "written", "写", 0]].map(([base,past,part,zh,level])=>({base,past:past.split('/'),part:part.split('/'),zh,level}));
+const labels=['常用','一般','不常用'];
+const modes=[['cards','翻卡复习'],['quiz','拼写练习'],['game','⚡ 打怪兽'],['list','词表']];
+const special=new Set(['can','must']);
+const display=arr=>arr.join(' / ');
+const panel=document.querySelector('#panel'),levels=document.querySelector('#levels'),tabs=document.querySelector('#tabs');
+let level=0,mode='cards',index=0,open=false,round=[],at=0,correct=0,mistakes=[],response=null;
+let game;
+const pool=()=>rows.filter(r=>r.level===level&&!special.has(r.base));
+const btn=(action,text,attrs='')=>'<button type="button" data-action="'+action+'" '+attrs+'>'+text+'</button>';
+const norm=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
+const matches=(text,values)=>{
+ const attempts=norm(text).split('/').map(s=>s.trim());
+ return attempts.every(value=>values.includes(value));
+};
+function shuffle(items){
+ const result=[...items];
+ for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]]}
+ return result;
+}
+function start(items=shuffle(pool()).slice(0,10)){
+ round=items;at=correct=0;mistakes=[];response=null;render();
+}
+function resetGame(){
+ game={deck:shuffle(pool()),index:0,energy:0,hp:3,message:'',tone:'',waiting:false,motion:'',attacking:false};
+}
+function gamePrompt(){
+ const r=game.deck[game.index];
+ return '<div class="question"><b lang="en">'+r.base+'</b> · '+r.zh+'</div>'
+  +'<form id="battle"><div class="answers">'
+  +'<label>过去式<input name="past" required lang="en" spellcheck="false" autocapitalize="off" autocomplete="off"></label>'
+  +'<label>过去分词<input name="part" required lang="en" spellcheck="false" autocapitalize="off" autocomplete="off"></label></div>'
+  +'<button class="primary" type="submit">检查答案</button></form>';
+}
+function renderGame(){
+ const {hp,energy,message,tone,waiting,motion,attacking}=game;
+ panel.innerHTML='<h2>⚡ 打怪兽</h2><p class="muted">答对一题获得 1 格能量。攒满 2 格就能出招，击中 3 次过关。</p>'
+  +'<div class="arena" data-motion="'+motion+'" data-ready="'+(energy===2&&!attacking)+'"><div class="meters">'
+  +'<label>怪兽体力 '+hp+' / 3<span class="meter" role="meter" aria-label="怪兽体力" aria-valuemin="0" aria-valuemax="3" aria-valuenow="'+hp+'"><i style="--fill:'+(hp/3*100)+'%"></i></span></label>'
+  +'<label>你的能量 '+energy+' / 2<span class="meter energy" role="meter" aria-label="你的能量" aria-valuemin="0" aria-valuemax="2" aria-valuenow="'+energy+'"><i style="--fill:'+(energy/2*100)+'%"></i></span></label></div>'
+  +'<div class="sprite" role="img" aria-label="'+(hp===3?'词形怪兽':hp?'受伤的词形怪兽':'奖杯')+'">'+(hp?'<div class="creature" data-hp="'+hp+'"><span class="eyes"><i></i><i></i></span><span class="mouth"></span>'+(hp<3?'<span class="bandage"></span>':'')+(hp<2?'<span class="bandage second"></span>':'')+'</div>':'<span class="monster">🏆</span>')+'</div>'
+  +'<span aria-hidden="true" class="orb"></span><span aria-hidden="true" class="impact"></span><span aria-hidden="true" class="damage">−1</span><span aria-hidden="true" class="stars">✦ ✧ ✦ ✧ ✦</span></div>'
+  +(hp===0?'<div class="victory"><h2>闯关成功！</h2><p>你击退了词形怪兽。</p>'+btn('game-reset','再玩一局','class="primary"')+'</div>'
+   :'<p id="battle-result" class="status '+tone+'" role="status">'+message+'</p>'
+    +(energy===2?btn('attack',attacking?'光球发射中…':'⚡ 发动攻击','class="attack"'+(attacking?' disabled':''))
+      :waiting?btn('game-next','下一题','class="primary"'):gamePrompt()));
+}
+function advanceGame(){
+ game.index++;
+ if(game.index===game.deck.length){game.deck=shuffle(pool());game.index=0;}
+ game.waiting=false;
+}
+function gradeGame(event){
+ if(game.waiting||game.hp===0||game.energy===2)return;
+ const r=game.deck[game.index],fields=event.target.elements;
+ const good=matches(fields.past.value,r.past)&&matches(fields.part.value,r.part);
+ const result=panel.querySelector('#battle-result');
+ if(!good){
+  game.message='再试一次。提示：'+r.base+' → '+display(r.past)+' → '+display(r.part);
+  game.tone='bad';result.textContent=game.message;result.className='status bad';
+  fields.past.focus();
+  return;
+ }
+ game.energy++;game.waiting=true;game.tone='ok';game.motion='charge';
+ game.message=game.energy===2?'答对了！能量满了，可以出招。':'答对了！获得 1 格能量。';
+ render();
+ panel.querySelector('[data-action="attack"], [data-action="game-next"]')?.focus();
+}
+function render(){
+ levels.innerHTML=labels.map((label,i)=>btn('level',label+' · '+rows.filter(r=>r.level===i).length,'data-id="'+i+'" aria-pressed="'+(level===i)+'"')).join('');
+ tabs.innerHTML=modes.map(([id,label])=>btn('mode',label,'data-id="'+id+'" aria-pressed="'+(mode===id)+'"')).join('');
+ if(mode==='cards'){
+  const words=pool(),r=words[index];
+  panel.innerHTML='<div class="row"><h2>翻卡复习</h2><span class="pill">'+(index+1)+' / '+words.length+'</span></div><p class="muted">先说出过去式和过去分词，再翻卡。</p>'
+   +btn('flip','<span class="word" lang="en">'+r.base+'</span><span>'+r.zh+'</span>'+(open?'<span class="forms" lang="en">'+display(r.past)+' → '+display(r.part)+'</span>':'<span class="muted">点一下看答案</span>'),'class="card" aria-expanded="'+open+'"')
+   +'<div class="controls">'+btn('prev','上一张',index===0?'disabled':'')+btn('next','下一张',index===words.length-1?'disabled class="primary"':'class="primary"')+'</div>';
+ }else if(mode==='quiz'){
+  if(at===round.length){
+   panel.innerHTML='<h2>本轮完成</h2><p class="score">'+correct+' / '+round.length+'</p>'
+    +(mistakes.length?'<p>再练这些词：<strong lang="en">'+mistakes.map(r=>r.base).join('、')+'</strong></p>':'<p>全部答对了！</p>')
+    +'<div class="controls">'+(mistakes.length?btn('retry','重练错题','class="primary"'):'')+btn('new','再练一轮',mistakes.length?'':'class="primary"')+'</div>';
+   return;
+  }
+  const r=round[at];
+  panel.innerHTML='<div class="row"><h2>拼写练习</h2><span class="pill">'+(at+1)+' / '+round.length+'</span></div>'
+   +'<div class="question"><b lang="en">'+r.base+'</b> · '+r.zh+'</div><form id="quiz"><div class="answers">'
+   +'<label>过去式<input name="past" required lang="en" spellcheck="false" autocapitalize="off" autocomplete="off"></label>'
+   +'<label>过去分词<input name="part" required lang="en" spellcheck="false" autocapitalize="off" autocomplete="off"></label></div>'
+   +'<p id="result" class="status" role="status"></p><div class="controls"><button class="primary" id="check" type="submit">检查答案</button>'+btn('advance',at===round.length-1?'看结果':'下一题','id="advance" hidden')+'</div></form>';
+  if(response) showResponse(r);
+ }else if(mode==='game'){
+  renderGame();
+ }else{
+  const words=rows.filter(r=>r.level===level&&!special.has(r.base));
+  panel.innerHTML='<h2>词表</h2><p class="muted small">斜线表示常见的可接受形式。常用度按教学需要分级。</p>'
+   +'<div class="tablewrap"><table><thead><tr><th scope="col">原形</th><th scope="col">过去式</th><th scope="col">过去分词</th><th scope="col">中文</th></tr></thead><tbody>'
+   +words.map(r=>'<tr><td lang="en">'+r.base+'</td><td lang="en">'+display(r.past)+'</td><td lang="en">'+display(r.part)+'</td><td>'+r.zh+'</td></tr>').join('')
+   +'</tbody></table></div>'
+   +(level===0?'<aside class="special"><strong>用法提示</strong><p><b>can</b> 和 <b>must</b> 是情态动词。原表也收录了它们：过去可用 <b>could</b> 或 <b>had to</b>，完成结构可用 <b>has been able to</b> 或 <b>has had to</b>，具体选法看语境。两词不计入拼写练习。</p><p><b>go → went → gone</b>。<b>been to</b> 常指去过某地，通常已经回来。<b>read</b> 的三种拼法相同，过去式和过去分词读 /red/。</p></aside>':'')
+   +(level===2?'<aside class="special"><b>lie → lay → lain</b> 指「躺」。<b>lay → laid → laid</b> 指「放置」。本课的 <b>hang</b> 指「悬挂」，用 <b>hung</b>。</aside>':'');
+ }
+}
+document.querySelector('main').addEventListener('click',event=>{
+ const button=event.target.closest('[data-action]');
+ if(!button||button.disabled)return;
+ const {action,id}=button.dataset;
+ switch(action){
+ case 'level':level=Number(id);index=0;open=false;resetGame();start();break;
+ case 'mode':mode=id;render();break;
+ case 'flip':open=!open;render();break;
+ case 'prev':index--;open=false;render();break;
+ case 'next':index++;open=false;render();break;
+ case 'advance':if(!response)return;response=null;at++;render();panel.querySelector('input')?.focus();return;
+ case 'retry':start([...mistakes]);break;
+ case 'new':start();break;
+ case 'game-reset':resetGame();render();panel.querySelector('input')?.focus();return;
+ case 'game-next':
+  if(!game.waiting||game.energy===2)return;
+  advanceGame();game.message='';game.motion='';render();panel.querySelector('input')?.focus();return;
+ case 'attack':{
+  if(game.energy!==2||game.hp===0||game.attacking)return;
+  const current=game;
+  current.attacking=true;current.motion='strike';current.message='光球发射！';render();
+  const motionOff=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish=()=>{
+   if(game!==current)return;
+   current.energy=0;current.hp--;current.attacking=false;
+   current.motion=current.hp?'':'victory';current.message='击中！继续答题蓄能。';current.tone='ok';
+   advanceGame();
+   if(mode==='game'){render();panel.querySelector('input, [data-action="game-reset"]')?.focus();}
+  };
+  if(motionOff)finish();else setTimeout(finish,890);
+  return;
+ }
+ }
+ const selector='[data-action="'+action+'"]'+(id===undefined?'':'[data-id="'+id+'"]');
+ document.querySelector(selector+':not(:disabled)')?.focus({preventScroll:true});
+});
+function showResponse(r) {
+ const fields=panel.querySelector('#quiz').elements;
+ fields.past.value=response.past;
+ fields.part.value=response.part;
+ fields.past.readOnly=fields.part.readOnly=true;
+ panel.querySelector('#check').disabled=true;
+ const result=panel.querySelector('#result');
+ result.classList.add(response.good?'ok':'bad');
+ result.textContent=(response.good?'答对了！':'订正')+'  '+r.base+' → '+display(r.past)+' → '+display(r.part);
+ panel.querySelector('#advance').hidden=false;
+}
+panel.addEventListener('submit',event=>{
+ if(event.target.id==='battle'){event.preventDefault();gradeGame(event);return;}
+ if(event.target.id!=='quiz')return;
+ event.preventDefault();
+ if(response)return;
+ const r=round[at],fields=event.target.elements;
+ const past=fields.past.value,part=fields.part.value;
+ const good=matches(past,r.past)&&matches(part,r.part);
+ response={past,part,good};
+ if(good)correct++;else mistakes.push(r);
+ showResponse(r);
+ panel.querySelector('#advance').focus();
+});
+resetGame();
+start();
+</script></html>
