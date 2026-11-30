@@ -953,6 +953,8 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 
 .route-game-card{background:linear-gradient(146deg,#fffdf1,#f4f4e3);border-color:#ddd8b9;}
 .route-match,.route-memory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.route-match-progress{display:flex;gap:5px;margin:10px 0 15px;}
+.route-match-progress progress{flex:1;min-width:0;width:100%;height:12px;accent-color:#397a60;}
 .route-match>div{display:grid;gap:8px;align-content:start;}
 .route-match>div>strong{padding:6px 10px;color:#304e42;font-size:14px;}
 .route-match [data-card]{min-height:58px;overflow-wrap:anywhere;text-align:center;}
@@ -1018,6 +1020,27 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .route-manual[data-studied] img{filter:drop-shadow(0 0 7px #d8a044aa);opacity:1;}
 .route-stars{display:flex;gap:8px;font-size:36px;line-height:1.2;color:#886b32;}
 .route-stars .is-lit{color:#b7780a;}
+.route-boss-arena{max-width:640px;margin:0 auto 14px;padding:12px;border:1px solid #d0bd90;border-radius:18px;
+  background:radial-gradient(ellipse at center bottom,#dfd3a7,#f9f1db 75%);color:#3d3829;}
+.route-boss-health{display:block;width:100%;height:16px;accent-color:#ae422e;}
+.route-boss-meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.route-boss-line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;}
+.route-boss-fighters{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.route-boss-health[data-player]{accent-color:#2f7957;}
+.route-player-fighter.is-hit{animation:route-player-hit .42s ease-out;}
+.route-player-fighter.is-double-hit{animation:route-player-double-hit .56s ease-out;}
+@keyframes route-player-hit{35%{transform:translateX(-7px);filter:brightness(1.15);}}
+@keyframes route-player-double-hit{25%,65%{transform:translateX(-9px);filter:brightness(1.2);}}
+.route-boss-fighters{justify-content:space-evenly;margin:6px 0;}
+.route-boss-fighters .celeste-avatar{margin:0;min-width:0;}
+.route-boss-portrait{display:block;width:clamp(75px,24vw,115px);height:auto;max-height:112px;object-fit:contain;}
+.route-boss-portrait.is-hit{animation:route-monster-hit .46s ease-out;}
+.route-boss-portrait.is-defeated{opacity:.45;filter:grayscale(.6);}
+.route-boss-arena [role="status"]{min-height:1.5em;margin:4px 0 0;text-align:center;font-weight:700;}
+@media(prefers-reduced-motion:reduce){.route-boss-portrait.is-hit,.route-player-fighter.is-hit,.route-player-fighter.is-double-hit{animation:none;}}
+.route-boss-heading{display:flex;align-items:center;gap:12px;margin-bottom:5px;}
+.route-boss-heading img{display:block;width:clamp(60px,19vw,96px);height:auto;object-fit:contain;}
+.route-boss-heading[data-boss="large"] img{width:clamp(82px,23vw,120px);}
 .route-door{display:grid;justify-items:center;gap:6px;background:#f8f0dc;}
 .route-door-frame{display:block;width:38px;height:48px;border:3px solid #9d723d;border-radius:16px 16px 3px 3px;
   background:radial-gradient(circle at 74% 60%,#d8b66b 0 2px,transparent 3px),linear-gradient(90deg,#6b492d,#99724b);}
@@ -4437,10 +4460,65 @@ function startDictation(words, mode, label, celesteRun){
   render();
 }
 
+function renderRouteBoss(duel, stage){
+  if(!duel) return '';
+  const small = stage==='choice';
+  return `<section class="route-boss-arena" aria-label="Boss 对决">
+    <div class="route-boss-meters">
+      <div>
+        <div class="route-boss-line"><strong>${esc(PRACTICE_STUDENT.name)}</strong>
+          <span id="routePlayerHp">生命 ${duel.playerHp} / ${duel.playerHp}</span></div>
+        <progress class="route-boss-health" data-player id="routePlayerHealth" aria-label="玩家生命值" max="${duel.playerHp}" value="${duel.playerHp}"></progress>
+      </div>
+      <div>
+        <div class="route-boss-line"><strong>${small?'小 Boss':'大 Boss'}</strong>
+          <span id="routeBossHp">生命 ${duel.target} / ${duel.target}</span></div>
+        <progress class="route-boss-health" id="routeBossHealth" aria-label="Boss 生命值" max="${duel.target}" value="${duel.target}"></progress>
+      </div>
+    </div>
+    <div class="route-boss-fighters">
+      <div class="route-player-fighter" id="routePlayerFighter">${celesteAvatar()}</div><span aria-hidden="true">对决</span>
+      <img class="route-boss-portrait" id="routeBossPortrait" src="/vocab/assets/route-boss-${small?'owl':'rhino'}.png" alt="${small?'羽毛猫头鹰':'铜甲犀牛'}">
+    </div>
+    <p id="routeBossStatus" role="status">共 ${ROUTE_BOSS_QUESTIONS} 题，答对 ${duel.target} 题击败 Boss。</p>
+  </section>`;
+}
+
+function animateRouteHit(element, effect){
+  element.classList.remove('is-hit','is-double-hit');
+  void element.offsetWidth;
+  element.classList.add(effect);
+}
+
+function updateRouteBoss(d, correct){
+  const duel = d.celesteRun?.duel;
+  if(!duel || duel.answered===d.results.length) return;
+  duel.answered = d.results.length;
+  const health = document.querySelector('#routeBossHealth');
+  const playerHealth = document.querySelector('#routePlayerHealth');
+  if(!health || health.value===0 || playerHealth.value===0) return;
+  const lastCorrect = d.results.at(-1).correct;
+  const hp = Math.max(0,duel.target-correct);
+  const playerHp = Math.max(0,duel.playerHp-2*d.results.length+correct);
+  health.value = hp;
+  playerHealth.value = playerHp;
+  document.querySelector('#routeBossHp').textContent = `生命 ${hp} / ${duel.target}`;
+  document.querySelector('#routePlayerHp').textContent = `生命 ${playerHp} / ${duel.playerHp}`;
+  const portrait = document.querySelector('#routeBossPortrait');
+  if(lastCorrect) animateRouteHit(portrait,'is-hit');
+  portrait.classList.toggle('is-defeated',hp===0);
+  animateRouteHit(document.querySelector('#routePlayerFighter'),lastCorrect?'is-hit':'is-double-hit');
+  const status = document.querySelector('#routeBossStatus');
+  status.textContent = hp===0 ? 'Boss 已被击败！答完剩下的题即可结算。' :
+    playerHp===0 ? '生命耗尽。可以答完剩下的题，再看错词。' :
+    lastCorrect ? '攻击命中！Boss 反击一次。' : '答错了，Boss 连续反击两次！';
+}
+
 function renderDictRun(){
   const d = state.dict;
   const wrap = document.createElement('div');
   wrap.innerHTML = `
+    ${renderRouteBoss(d.celesteRun?.duel,d.celesteRun?.stage)}
     <div class="session-head">
       <div>
         <h2 style="margin:0;">🎧 听写</h2>
@@ -4715,7 +4793,9 @@ function repaintProgress(){
   const bar = document.querySelector('.bar-fill');
   const cnt = document.querySelector('.count');
   if(bar) bar.style.width = pct(done, d.queue.length) + '%';
-  if(cnt) cnt.textContent = `${d.results.filter(r=>r.correct).length} 对 / ${done} 已答 · 共 ${d.queue.length}`;
+  const correct = d.results.filter(r=>r.correct).length;
+  if(cnt) cnt.textContent = `${correct} 对 / ${done} 已答 · 共 ${d.queue.length}`;
+  updateRouteBoss(d,correct);
 }
 
 async function finishDictation(){
@@ -8364,25 +8444,59 @@ function renderCelesteStudy(){
 const ROUTE_GAMES = {
   match:'秘境连连看', memory:'宝箱记忆翻卡', letters:'符文填字母', monster:'怪兽守卫战'
 };
+const ROUTE_BOSS_QUESTIONS = 20;
+const ROUTE_DEFAULT_ACCURACY = 80;
+const ROUTE_BOSS_HISTORY_SIZE = 5;
+let routeBossHistory;
+
+function makeRouteDuel(stage){
+  const average = routeBossHistory.length
+    ? routeBossHistory.reduce((sum,attempt)=>sum+attempt.score,0)*100/(ROUTE_BOSS_QUESTIONS*routeBossHistory.length)
+    : ROUTE_DEFAULT_ACCURACY;
+  const baseline = Math.max(55,Math.min(95,average));
+  const goal = baseline + (stage==='choice'?-5:5);
+  const target = Math.ceil(goal*ROUTE_BOSS_QUESTIONS/100);
+  return { target, playerHp:2*ROUTE_BOSS_QUESTIONS-target+1, answered:0 };
+}
+
+function recordRouteBoss(ui, stage, score){
+  const key = `${celeste.sid}:${celeste.bi}:${ui}:${stage}`;
+  routeBossHistory = [...routeBossHistory.filter(attempt=>attempt.key!==key),{key,score}].slice(-ROUTE_BOSS_HISTORY_SIZE);
+  celeste.bossHistory = routeBossHistory;
+}
 const ROUTE_STAR_TARGET = 3;
 const ROUTE_STAR_ACCURACY = 80;
+const ROUTE_MATCH_PAGE_SIZE = 5;
+const ROUTE_MEMORY_SECONDS = 60;
 let routeGame;
+
+function loadMatchPage(game){
+  game.words = game.pages[game.page];
+  game.picked = [];
+  game.matched = new Set();
+  game.cards = ['en','zh'].flatMap(side=>shuffle(game.words.map((_,id)=>({id,side}))));
+}
 
 function routeStarCount(progress){
   return Math.min(ROUTE_STAR_TARGET, Object.keys(ROUTE_GAMES).filter(mode=>progress.games?.[mode]).length);
 }
 
 function routeGameComplete(game){
-  if(game.mode==='match' || game.mode==='memory') return game.matched.size===game.words.length;
+  if(game.mode==='match') return game.page===game.pages.length-1 && game.matched.size===game.words.length;
+  if(game.mode==='memory') return game.matched.size===game.words.length;
   if(game.mode==='monster') return game.hits===3;
   return game.index===game.words.length;
 }
 
 function updateRouteGame(game){
-  if(routeGameComplete(game) && !game.result){
+  const timedOut = game.mode==='memory' && Date.now()>=game.deadline;
+  if((routeGameComplete(game) || timedOut) && !game.result){
+    clearInterval(game.clock);
     const progress = celesteProgress(celesteUnit);
-    const accuracy = Math.floor(game.correct * 100 / game.attempts);
-    const passed = game.mode === 'monster' || accuracy >= ROUTE_STAR_ACCURACY;
+    const accuracy = game.mode==='memory' ? null : Math.floor(game.correct * 100 / game.attempts);
+    const passed = game.mode==='memory' ? !timedOut :
+      game.mode==='monster' || accuracy>=ROUTE_STAR_ACCURACY;
+    if(timedOut) game.message = '';
     const previousStars = routeStarCount(progress);
     if(passed && !progress.games?.[game.mode]){
       progress.games = { ...progress.games, [game.mode]:true };
@@ -8397,12 +8511,27 @@ function updateRouteGame(game){
 function startRouteGame(mode, words){
   const candidates = words.filter(word=>mode!=='letters' || /[a-z]/i.test(word.w));
   if(!candidates.length){ toast('本单元暂时没有可用题目。'); return; }
-  routeGame = { mode, words:shuffle(candidates.slice()).slice(0, mode==='monster'?6:5),
+  const shuffled = shuffle(candidates.slice());
+  routeGame = { mode, words:shuffled.slice(0, mode==='monster'?6:5),
     picked:[], matched:new Set(), index:0, energy:0, hits:0, attempts:0, correct:0, message:'', locked:false };
   if(mode==='memory'){
     routeGame.cards = shuffle(routeGame.words.flatMap((_,id)=>[{id,side:'en'},{id,side:'zh'}]));
+    const game = routeGame;
+    game.deadline = Date.now() + ROUTE_MEMORY_SECONDS * 1000;
+    game.clock = setInterval(()=>{
+      if(routeGame!==game || game.result){ clearInterval(game.clock); return; }
+      const seconds = Math.ceil((game.deadline - Date.now()) / 1000);
+      if(Date.now()>=game.deadline){ updateRouteGame(game); return; }
+      const timer = document.querySelector('#routeMemoryTimer');
+      if(timer) timer.textContent = seconds;
+    },200);
   }else if(mode==='match'){
-    routeGame.cards = ['en','zh'].flatMap(side=>shuffle(routeGame.words.map((_,id)=>({id,side}))));
+    routeGame.pages = [];
+    for(let start=0; start<shuffled.length; start+=ROUTE_MATCH_PAGE_SIZE){
+      routeGame.pages.push(shuffled.slice(start,start+ROUTE_MATCH_PAGE_SIZE));
+    }
+    routeGame.page = 0;
+    loadMatchPage(routeGame);
   }
   state.screen = 'celesteGame';
   render();
@@ -8413,9 +8542,11 @@ function renderRouteGame(){
   const pairGame = game.mode==='match' || game.mode==='memory';
   const word = game.words[game.index % game.words.length];
   const pairs = game.matched.size;
-  const complete = routeGameComplete(game);
+  const complete = Boolean(game.result);
   const letterIndex = word.w.search(/[a-z]/i);
   const memory = game.mode === 'memory';
+  const match = game.mode === 'match';
+  const nextMatchPage = match && !complete && pairs===game.words.length;
   const monsterLabel = ['苔石怪兽','贴着一枚创可贴的苔石怪兽','贴着两枚创可贴、正在生气的苔石怪兽','苔石怪兽的石墓'][game.hits];
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
@@ -8435,6 +8566,11 @@ function renderRouteGame(){
   wrap.innerHTML = `<button class="btn-ghost" id="gameBack">← 返回本关</button>
     <h1>${ROUTE_GAMES[game.mode]}</h1>
     <div class="card celeste-stage route-game-card">
+      ${memory && !complete ? `<p>剩余 <strong id="routeMemoryTimer" role="timer">${Math.max(0,Math.ceil((game.deadline-Date.now())/1000))}</strong> 秒 · 限时内配完即可得星</p>` : ''}
+      ${match ? `<p>第 ${game.page+1} / ${game.pages.length} 页</p>
+        <div class="route-match-progress">${game.pages.map((words,index)=>`
+          <progress aria-label="第 ${index+1} 页配对进度" max="${words.length}"
+            value="${index<game.page?words.length:index===game.page?pairs:0}"></progress>`).join('')}</div>` : ''}
       ${game.mode==='monster' ? `<div class="route-monster-stage">
         <span class="route-art route-monster" role="img" aria-label="${monsterLabel}" data-damage="${game.hits}" ${game.hit?'data-hit':''}></span>
         <div class="route-meters">
@@ -8442,9 +8578,10 @@ function renderRouteGame(){
           <label>能量 ${game.energy} / 2<progress max="2" value="${game.energy}"></progress></label>
         </div>
       </div>` : ''}
-      ${complete ? `<h2>${game.mode==='monster'?'怪兽已被击败！':'小游戏完成！'}正确率 ${game.result.accuracy}%</h2>
+      ${complete ? `<h2>${memory ? (game.result.passed?'限时配对完成！':'时间到！') :
+          `${game.mode==='monster'?'怪兽已被击败！':'小游戏完成！'}正确率 ${game.result.accuracy}%`}</h2>
         ${game.result.earned ? '<p class="route-star-earned"><span aria-hidden="true">★</span> 获得一颗星星！</p>' :
-          `<p>${game.result.passed ? '本游戏已达标。' : '正确率达到 80% 可点亮星星，再试一次吧。'}</p>`}` : pairGame ? `
+          `<p>${game.result.passed ? '本游戏已达标。' : memory ? '可以再玩一次，试着在限时内配完。' : '正确率达到 80% 可点亮星星，再试一次吧。'}</p>`}` : pairGame ? `
         <p>找出英文单词和中文词义的配对。已找到 ${pairs} / ${game.words.length}。</p>
         ${game.mode==='match'
           ? `<div class="route-match"><div><strong>英文单词</strong>${cards(game.cards.filter(c=>c.side==='en'))}</div><div><strong>中文词义</strong>${cards(game.cards.filter(c=>c.side==='zh'))}</div></div>`
@@ -8463,15 +8600,24 @@ function renderRouteGame(){
             `<h2 lang="en">${esc(word.w)}</h2><div class="celeste-actions">${monsterOptions.map((option,i)=>
               `<button class="btn btn-outline" data-monster="${i}">${esc(option)}</button>`).join('')}</div>`}`}
       <p role="status">${game.message}</p>
+      ${nextMatchPage?'<button class="btn btn-primary" id="matchNext">下一页</button>':''}
       ${complete?'<div class="celeste-actions"><button class="btn btn-primary" id="gameDone">返回本关</button><button class="btn btn-outline" id="gameReplay">再玩一次</button></div>':''}
     </div>`;
   const back = ()=>{
     clearTimeout(game.hitTimer);
+    clearInterval(game.clock);
     routeGame = null;
     state.screen = 'celesteUnit';
     render();
   };
   wrap.querySelector('#gameBack').onclick = back;
+  const nextPage = wrap.querySelector('#matchNext');
+  if(nextPage) nextPage.onclick = ()=>{
+    game.page++;
+    game.message = '';
+    loadMatchPage(game);
+    render();
+  };
   const done = wrap.querySelector('#gameDone');
   if(done) done.onclick = back;
   const replay = wrap.querySelector('#gameReplay');
@@ -8482,23 +8628,34 @@ function renderRouteGame(){
   wrap.querySelectorAll('[data-card]').forEach(button=>button.onclick = ()=>{
     const index = Number(button.dataset.card);
     const card = game.cards[index];
+    if(memory && Date.now()>=game.deadline){ updateRouteGame(game); return; }
     if(game.locked || game.picked.includes(index)) return;
     if(game.mode==='match' && game.picked.length && game.cards[game.picked[0]].side===card.side){
       game.picked = [index];
     }else game.picked.push(index);
     if(game.picked.length===2){
-      game.attempts++;
+      if(!memory) game.attempts++;
       const first = game.cards[game.picked[0]];
-      if(first.id===card.id && first.side!==card.side){
-        game.correct++;
-        game.matched.add(card.id);
+      const oppositeSides = first.side!==card.side;
+      const english = first.side==='en' ? first : card;
+      const chinese = first.side==='zh' ? first : card;
+      const sameMeaning = oppositeSides && match &&
+        meaningText(game.words[english.id])===meaningText(game.words[chinese.id]);
+      if(oppositeSides && (first.id===card.id || sameMeaning)){
+        if(first.id!==card.id){
+          const original = game.cards.find(item=>item.side==='zh' && item.id===english.id);
+          original.id = chinese.id;
+          chinese.id = english.id;
+        }
+        if(!memory) game.correct++;
+        game.matched.add(english.id);
         game.picked = [];
         game.message = '配对成功！';
       }else{
         game.locked = true;
         game.message = '再找找看。';
         setTimeout(()=>{
-          if(routeGame!==game) return;
+          if(routeGame!==game || game.result) return;
           game.picked = [];
           game.locked = false;
           render();
@@ -8601,17 +8758,23 @@ function renderCelesteUnit(){
       <div class="route-stars" role="img" aria-label="已点亮 ${stars} / ${ROUTE_STAR_TARGET} 颗星">${Array.from({length:ROUTE_STAR_TARGET},(_,index)=>
         `<span class="${index<stars?'is-lit':''}" aria-hidden="true">${index<stars?'★':'☆'}</span>`
       ).join('')}</div>
-      <p>${ready?'击败怪兽或在其他小游戏中达到 80%，各点亮一颗星。集齐三颗星解锁小 Boss。':'看完闯关秘籍后可试玩。'}</p>
+      ${ready?'':'<p>看完闯关秘籍后可试玩。</p>'}
       <div class="celeste-actions">${Object.entries(ROUTE_GAMES).map(([id,name])=>
         `<button class="btn btn-outline" data-route-game="${id}" ${ready?'':'disabled'}>${name}${progress.games?.[id]?' ✓':''}</button>`).join('')}</div>
     </div>
     <div class="card celeste-stage">
-      <h2>小 Boss ${progress.choice?'✓':''}</h2>
+      <div class="route-boss-heading">
+        <img src="/vocab/assets/route-boss-owl.png" alt="羽毛猫头鹰" width="333" height="360">
+        <h2>小 Boss ${progress.choice?'✓':''}</h2>
+      </div>
       <p>${bossReady?'两扇门选一扇，打开后揭晓选词义题型。':'集齐三颗星后即可开门。'}</p>
       <div class="celeste-actions">${bossDoors('choice',bossReady)}</div>
     </div>
     <div class="card celeste-stage">
-      <h2>大 Boss ${progress.spell?'✓':''}</h2>
+      <div class="route-boss-heading" data-boss="large">
+        <img src="/vocab/assets/route-boss-rhino.png" alt="铜甲犀牛" width="420" height="390">
+        <h2>大 Boss ${progress.spell?'✓':''}</h2>
+      </div>
       <p>${progress.choice || progress.skip ? '三扇门选一扇，打开后揭晓拼写题型。' : '打败小 Boss，解锁三扇门。'}</p>
       <div class="celeste-actions">${bossDoors('spell',ready && (progress.choice || progress.skip))}</div>
       ${!canListen ? '<p>当前浏览器不支持语音，机关会使用文字题。</p>' : ''}
@@ -8644,7 +8807,11 @@ function renderCelesteUnit(){
 function startCelesteAttempt(words, mode, run){
   state.dictCfg.hint = false;
   state.dictCfg.sentCn = run.stage !== 'skip';
-  startDictation(shuffle(words.slice()), mode, celesteNodeLabel(run.ui), run);
+  const pool = shuffle(words.filter(word=>mode!=='sent' || sentEligible(word)));
+  if(!pool.length){ toast('本单元暂时没有可用题目。'); return; }
+  const boss = run.stage==='choice' || run.stage==='spell';
+  const questions = boss ? Array.from({length:ROUTE_BOSS_QUESTIONS},(_,i)=>pool[i % pool.length]) : pool;
+  startDictation(questions, mode, celesteNodeLabel(run.ui), boss?{ ...run, duel:makeRouteDuel(run.stage) }:run);
 }
 
 function finishCelesteAttempt(d){
@@ -8664,12 +8831,14 @@ function finishCelesteAttempt(d){
       progress.skip = true;
     }
     message = passed ? '跳关成功，下一关已解锁。' : '跳关需要至少 85% 正确率。可以练习错词后再挑战。';
-  }else if(stage !== 'practice'){
-    if(finished && correct === total){
+  }else if(d.celesteRun.duel){
+    const { target } = d.celesteRun.duel;
+    if(finished) recordRouteBoss(ui,stage,correct);
+    if(finished && correct >= target){
       earned = progress[stage] ? 1 : CELESTE_COINS[d.mode];
       progress[stage] = true;
       message = celesteCleared(ui) ? '单元已点亮！' : '小 Boss 已击败，大 Boss 的门已解锁！';
-    }else message = '全对才能领奖。可以先练错词，再重做这一项。';
+     }else message = `本场需要答对 ${target} 题才能击败 Boss。可以先练错词，再回来挑战。`;
   }
   celeste.units[`${celeste.sid}:${celeste.bi}:${ui}`] = progress;
   celeste.coins += earned;
@@ -8744,6 +8913,9 @@ function renderCelesteShop(){
   if(PRACTICE_STUDENT){
     state.profile = { ...newGuestProfile(), username: PRACTICE_STUDENT.name, sid: 's1' };
     celeste = readCelestePath();
+    routeBossHistory = Array.isArray(celeste.bossHistory) ? celeste.bossHistory.filter(attempt=>
+      typeof attempt?.key==='string' && Number.isInteger(attempt.score) &&
+      attempt.score>=0 && attempt.score<=ROUTE_BOSS_QUESTIONS).slice(-ROUTE_BOSS_HISTORY_SIZE) : [];
     state.screen = 'celestePath';
     render();
     return;
