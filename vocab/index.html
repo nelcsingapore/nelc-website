@@ -2934,6 +2934,7 @@ function render(){
   switch(state.screen){
     case 'celestePath':    el = renderCelestePath(); break;
     case 'celesteUnit':    el = renderCelesteUnit(); break;
+    case 'celesteStudy':   el = renderCelesteStudy(); break;
     case 'celesteShop':    el = renderCelesteShop(); break;
     case 'boot':           el = renderBoot(); break;
     case 'auth':           el = renderAuth(); break;
@@ -8103,6 +8104,7 @@ const celesteDefaultOutfit = Object.fromEntries(CELESTE_CATALOG
 let celesteShopSlot = 'skin';
 let celeste;
 let celesteUnit = null;
+let celesteStudyIndex = 0;
 
 function readCelestePath(){
   const fresh = { sid:'s1', bi:0, coins:0, units:{}, owned:['default'], skin:'default',
@@ -8182,7 +8184,7 @@ function renderCelestePath(){
       </div>
       ${celesteAvatar()}
       <h1>${esc(PRACTICE_STUDENT.name)} 的闯关路线</h1>
-      <p>先选义，再拼写。两项全对就点亮单元。</p>
+      <p>先学单词，再选义和拼写。两项全对就点亮单元。</p>
       <div class="celeste-select">
         <label>词书<select id="celesteSeries">${SERIES.map(s=>
           `<option value="${esc(s.id)}" ${s.id===series.id?'selected':''}>${esc(s.short)}</option>`).join('')}</select></label>
@@ -8230,17 +8232,73 @@ function renderCelestePath(){
   return wrap;
 }
 
+function renderCelesteStudy(){
+  const wrap = document.createElement('section');
+  wrap.className = 'celeste';
+  const ui = celesteUnit;
+  const words = unitWords(celeste.sid, celeste.bi, ui);
+  const index = celesteStudyIndex;
+  const word = words[index];
+  const last = index === words.length - 1;
+  const progress = celesteProgress(ui);
+  const returnToUnit = ()=>{
+    TTS.stop();
+    state.screen = 'celesteUnit';
+    render();
+  };
+  wrap.innerHTML = `
+    <button class="btn-ghost" id="studyBack">← 返回本关</button>
+    <h1>学习单词 · ${esc(celesteNodeLabel(ui))}</h1>
+    <div class="card celeste-stage">
+      <p>第 ${index + 1} / ${words.length} 个单词</p>
+      <h2 lang="en">${esc(word.w)}</h2>
+      ${word.ipa ? `<p>${esc(word.ipa)}</p>` : ''}
+      ${TTS.supported() ? `<button class="btn btn-outline" id="studyListen">听单词发音</button>` : ''}
+      <p><strong>${esc(word.pos)} ${esc(word.cn || word.def)}</strong></p>
+      ${word.def && word.cn ? `<p lang="en">${esc(word.def)}</p>` : ''}
+      ${word.ex ? `<p lang="en">${esc(word.ex)}</p>
+        ${TTS.supported() ? '<button class="btn btn-outline" id="studyExample">听例句</button>' : ''}` : ''}
+      <div class="celeste-actions" style="margin-top:16px;">
+        <button class="btn btn-outline" id="studyPrev" ${index===0?'disabled':''}>上一个</button>
+        <button class="btn btn-primary" id="studyNext">${last?'完成学习':'学会了，下一个'}</button>
+      </div>
+    </div>`;
+  wrap.querySelector('#studyBack').onclick = returnToUnit;
+  const speak = text=>TTS.speak(text, { accent:state.profile.prefs.accent, rate:state.profile.prefs.rate });
+  const listen = wrap.querySelector('#studyListen');
+  if(listen) listen.onclick = ()=>speak(word.w);
+  const example = wrap.querySelector('#studyExample');
+  if(example) example.onclick = ()=>speak(word.ex);
+  wrap.querySelector('#studyPrev').onclick = ()=>{
+    TTS.stop();
+    celesteStudyIndex--;
+    render();
+  };
+  wrap.querySelector('#studyNext').onclick = ()=>{
+    TTS.stop();
+    progress.studyCount = Math.max(progress.studyCount || 0, index + 1);
+    if(last) progress.studied = true;
+    celeste.units[`${celeste.sid}:${celeste.bi}:${ui}`] = progress;
+    saveCelestePath();
+    if(last){ returnToUnit(); return; }
+    celesteStudyIndex++;
+    render();
+  };
+  return wrap;
+}
+
 function renderCelesteUnit(){
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
   const ui = celesteUnit;
   const progress = celesteProgress(ui);
   const words = unitWords(celeste.sid, celeste.bi, ui);
+  const ready = progress.studied || progress.choice || progress.skip;
   const modeButton = (mode, stage)=>{
     const unavailable = (modeNeedsAudio(mode) && !TTS.supported()) ||
       (mode === 'sent' && !words.some(sentEligible));
     return `<button class="btn btn-outline" data-mode="${mode}" data-stage="${stage}"
-        ${unavailable || (stage==='spell' && !progress.choice && !progress.skip)?'disabled':''}>
+        ${unavailable || !ready || (stage==='spell' && !progress.choice && !progress.skip)?'disabled':''}>
       ${DICT_MODES[mode].label} · +${progress[stage] ? 1 : CELESTE_COINS[mode]} 金币
     </button>`;
   };
@@ -8248,8 +8306,13 @@ function renderCelesteUnit(){
     <button class="btn-ghost" id="celesteBack">← 返回路线</button>
     <h1>${esc(celesteNodeLabel(ui))}</h1>
     <div class="card celeste-stage">
+      <h2>学习单词 ${progress.studied?'✓':''}</h2>
+      <p>${progress.studied ? '本单元已学完，可以随时回来复习。' : `逐个学习本单元的 ${words.length} 个单词，再开始闯关。`}</p>
+      <button class="btn btn-primary" id="celesteStudy">${progress.studied?'复习单词':progress.studyCount?'继续学习':'开始学习'}</button>
+    </div>
+    <div class="card celeste-stage">
       <h2>选词义 ${progress.choice?'✓':''}</h2>
-      <p>任选一种，全对即可获得金币。</p>
+      <p>${ready?'任选一种，全对即可获得金币。':'先学完本单元单词，即可解锁选词义。'}</p>
       <div class="celeste-actions">${['recog','pick'].map(m=>modeButton(m,'choice')).join('')}</div>
     </div>
     <div class="card celeste-stage">
@@ -8263,6 +8326,11 @@ function renderCelesteUnit(){
       <button class="btn btn-outline" id="celesteSkip">开始跳关测试</button>
     </div>`}`;
   wrap.querySelector('#celesteBack').onclick = returnCelestePath;
+  wrap.querySelector('#celesteStudy').onclick = ()=>{
+    celesteStudyIndex = progress.studied ? 0 : Math.min(progress.studyCount || 0, words.length - 1);
+    state.screen = 'celesteStudy';
+    render();
+  };
   wrap.querySelectorAll('[data-mode]:not([disabled])').forEach(button=>button.onclick = ()=>{
     startCelesteAttempt(words, button.dataset.mode, { ui, stage:button.dataset.stage });
   });
