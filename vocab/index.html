@@ -998,7 +998,11 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .route-summary-book{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;padding:12px;}
 .route-summary-book img{display:block;width:min(100%,116px);height:auto;aspect-ratio:1;object-fit:contain;}
 .route-summary-book{background:#fff9ea;border-color:#c8a870;}
-.route-summary-book .btn{margin-top:8px;}
+.route-summary-entry{padding:0;}
+.route-summary-entry button{display:grid;place-items:center;width:100%;height:100%;min-height:104px;
+  border:0;border-radius:inherit;padding:12px;background:transparent;cursor:pointer;}
+.route-summary-entry button:hover img{transform:translateY(-2px);}
+.route-summary-entry button:focus-visible{outline:3px solid var(--route);outline-offset:-3px;}
 .route-summary-table{width:100%;border-collapse:collapse;overflow-wrap:anywhere;}
 .route-summary-table th,.route-summary-table td{text-align:left;vertical-align:top;padding:9px 5px;border-bottom:1px solid #decda5;}
 .route-summary-table thead{background:#f1e6c8;color:#3e3527;}
@@ -8586,9 +8590,10 @@ function renderCelesteUnit(){
         <strong>闯关秘籍 ${progress.studied?'✓':''}</strong>
       </button>
     </div>
-    ${progress.studied ? `<div class="card celeste-stage route-summary-book">
-      <img src="/vocab/assets/route-unit-summary.png" alt="" width="320" height="320">
-      <div><h2>快速总结</h2><button class="btn btn-outline" id="celesteSummary">打开词表</button></div>
+    ${progress.studied ? `<div class="card celeste-stage route-summary-book route-summary-entry">
+      <button id="celesteSummary" type="button" aria-label="打开快速总结">
+        <img src="/vocab/assets/route-unit-summary.png" alt="" width="320" height="320">
+      </button>
     </div>` : ''}
     </div>
     <div class="card celeste-stage">
