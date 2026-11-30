@@ -951,9 +951,39 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 @media(prefers-reduced-motion:reduce){.celeste-figure[data-motion]{animation:none;}}
 
 
+.route-game-card{background:linear-gradient(146deg,#fffdf1,#f4f4e3);border-color:#ddd8b9;}
 .route-match,.route-memory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-.route-match>div{display:grid;gap:8px;}
-.route-memory [aria-pressed="true"],.route-match [aria-pressed="true"]{background:var(--route-light);}
+.route-match>div{display:grid;gap:8px;align-content:start;}
+.route-match>div>strong{padding:6px 10px;color:#304e42;font-size:14px;}
+.route-match [data-card]{min-height:58px;overflow-wrap:anywhere;text-align:center;}
+.route-match [data-card][lang="en"]{background:#e7f5ee;border-color:#91b6a6;color:#173e34;font-weight:750;}
+.route-match [data-card][lang="zh"]{background:#fff3d8;border-color:#c8ab6f;color:#583e20;}
+.route-memory{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));}
+.route-memory [data-card]{display:grid;justify-items:center;align-content:center;gap:3px;min-height:102px;
+  padding:7px;overflow-wrap:anywhere;text-align:center;background:#fff5dc;border-color:#d5bb82;}
+.route-memory [data-card] span:last-child{max-width:100%;font-size:13px;}
+.route-game-card [data-card][aria-pressed="true"]{outline:3px solid #387a64;outline-offset:-3px;}
+.route-game-card [data-card][data-matched]{background:#e0efda;opacity:1;color:#355336;}
+.route-art{display:block;aspect-ratio:1;background:url("/vocab/assets/route-game-art.png") 0 0 / 200% 200% no-repeat;}
+.route-chest{width:58px;}
+.route-chest[data-open]{background-position:100% 0;animation:route-chest-open .28s ease-out;}
+.route-letter-clue{font-size:clamp(18px,4vw,25px);font-weight:750;color:#335444;}
+.route-letter-word{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:14px 0;}
+.route-letter-word span,.route-letter-word input{display:grid;place-items:center;box-sizing:border-box;
+  width:clamp(24px,7vw,38px);height:44px;padding:0;border:1px solid #d5c6a1;border-radius:8px;background:#fffdf7;
+  font-size:20px;font-weight:750;color:#39382c;text-align:center;}
+.route-letter-word span.route-letter-separator{width:auto;min-width:12px;border-color:transparent;background:transparent;white-space:pre;}
+.route-letter-word input{border:2px solid #458b70;background:#eaf6e7;}
+.route-monster-stage{display:grid;justify-items:center;background:radial-gradient(ellipse at center bottom,#d4bd8b,#edf1d8 70%);
+  border:1px solid #d4c69d;border-radius:18px;padding:8px;margin:12px 0;}
+.route-monster{width:min(46vw,160px);background-position:0 100%;animation:route-monster-idle 2s ease-in-out infinite;}
+.route-monster[data-hit]{background-position:100% 100%;animation:route-monster-hit .48s ease-out;}
+.route-meters{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;font-weight:700;color:#3b4835;}
+.route-meters progress{display:block;accent-color:#456f47;width:100px;}
+@keyframes route-chest-open{from{transform:scale(.85);}to{transform:scale(1);}}
+@keyframes route-monster-idle{50%{transform:translateY(-5px);}}
+@keyframes route-monster-hit{25%{transform:translateX(13px) rotate(9deg) scale(.92);}65%{transform:translateX(-5px) rotate(-4deg);}}
+@media(prefers-reduced-motion:reduce){.route-art{animation:none!important;}}
 .route-door{display:grid;justify-items:center;gap:6px;background:#f8f0dc;}
 .route-door-frame{display:block;width:38px;height:48px;border:3px solid #9d723d;border-radius:16px 16px 3px 3px;
   background:radial-gradient(circle at 74% 60%,#d8b66b 0 2px,transparent 3px),linear-gradient(90deg,#6b492d,#99724b);}
@@ -8323,6 +8353,7 @@ function renderRouteGame(){
   const complete = pairGame ? pairs===game.words.length :
     game.mode==='monster' ? game.hits===3 : game.index===game.words.length;
   const letterIndex = word.w.search(/[a-z]/i);
+  const memory = game.mode === 'memory';
   const wrap = document.createElement('section');
   wrap.className = 'celeste';
   const cards = list=>list.map(card=>{
@@ -8331,26 +8362,38 @@ function renderRouteGame(){
     const picked = game.picked.includes(index);
     const show = game.mode==='match' || matched || picked;
     const value = card.side==='en' ? game.words[card.id].w : meaningText(game.words[card.id]);
-    return `<button class="btn btn-outline" data-card="${index}" aria-pressed="${picked}" ${matched?'disabled':''}>
-      ${show ? esc(value) : '打开宝箱'}${matched?' ✓':''}</button>`;
+    return `<button class="btn btn-outline" data-card="${index}" lang="${card.side}"
+      aria-label="${show ? esc(value) : `宝箱 ${index+1}`}" aria-pressed="${picked}"
+      ${matched?'data-matched disabled':''}>
+      ${memory ? `<span class="route-art route-chest" aria-hidden="true" ${show?'data-open':''}></span>` : ''}
+      ${show ? `<span>${esc(value)}${matched?' ✓':''}</span>` : ''}</button>`;
   }).join('');
   const monsterOptions = game.mode==='monster' && !complete && game.energy<2 ? buildChoiceOptions(word, game.words) : [];
   wrap.innerHTML = `<button class="btn-ghost" id="gameBack">← 返回本关</button>
     <h1>${ROUTE_GAMES[game.mode]}</h1>
-    <div class="card celeste-stage">
+    <div class="card celeste-stage route-game-card">
+      ${game.mode==='monster' ? `<div class="route-monster-stage">
+        <span class="route-art route-monster" role="img" aria-label="${game.hit?'苔石怪兽被击中':'苔石怪兽'}" ${game.hit?'data-hit':''}></span>
+        <div class="route-meters">
+          <label>怪兽生命 ${3-game.hits} / 3<progress max="3" value="${3-game.hits}"></progress></label>
+          <label>能量 ${game.energy} / 2<progress max="2" value="${game.energy}"></progress></label>
+        </div>
+      </div>` : ''}
       ${complete ? '<h2>小游戏完成！</h2>' : pairGame ? `
         <p>找出英文单词和中文词义的配对。已找到 ${pairs} / ${game.words.length}。</p>
         ${game.mode==='match'
-          ? `<div class="route-match"><div>${cards(game.cards.filter(c=>c.side==='en'))}</div><div>${cards(game.cards.filter(c=>c.side==='zh'))}</div></div>`
+          ? `<div class="route-match"><div><strong>英文单词</strong>${cards(game.cards.filter(c=>c.side==='en'))}</div><div><strong>中文词义</strong>${cards(game.cards.filter(c=>c.side==='zh'))}</div></div>`
           : `<div class="route-memory">${cards(game.cards)}</div>`}`
         : game.mode==='letters' ? `
-          <p>第 ${game.index+1} / ${game.words.length} 题 · ${esc(meaningText(word))}</p>
-          <form id="routeLetter"><label>补全单词 <strong lang="en">${esc(word.w.slice(0,letterIndex)+'＿'+word.w.slice(letterIndex+1))}</strong>
-            <input name="letter" autocomplete="off" autocapitalize="off" maxlength="1" required></label>
+          <p>第 ${game.index+1} / ${game.words.length} 题</p>
+          <p class="route-letter-clue">${esc(meaningText(word))}</p>
+          <form id="routeLetter">
+            <div class="route-letter-word" lang="en">${Array.from(word.w).map((char,i)=>i===letterIndex
+              ? '<input name="letter" aria-label="缺少的字母" autocomplete="off" autocapitalize="off" maxlength="1" required>'
+              : `<span class="${/[a-z]/i.test(char)?'':'route-letter-separator'}">${esc(char)}</span>`).join('')}</div>
             <button class="btn btn-primary">检查</button>
           </form>` : `
           <p>答对一题获得 1 格能量。2 格出招，击中 3 次获胜。</p>
-          <p>怪兽生命 ${3-game.hits} / 3 · 能量 ${game.energy} / 2</p>
           ${game.energy===2 ? '<button class="btn btn-primary" id="monsterAttack">出招</button>' :
             `<h2 lang="en">${esc(word.w)}</h2><div class="celeste-actions">${monsterOptions.map((option,i)=>
               `<button class="btn btn-outline" data-monster="${i}">${esc(option)}</button>`).join('')}</div>`}`}
@@ -8358,6 +8401,7 @@ function renderRouteGame(){
       ${complete?'<button class="btn btn-primary" id="gameDone">返回本关</button>':''}
     </div>`;
   const back = ()=>{
+    clearTimeout(game.hitTimer);
     routeGame = null;
     state.screen = 'celesteUnit';
     render();
@@ -8410,8 +8454,20 @@ function renderRouteGame(){
   if(attack) attack.onclick = ()=>{
     game.hits++;
     game.energy = 0;
+    game.hit = true;
     game.message = '击中了怪兽！';
     render();
+    clearTimeout(game.hitTimer);
+    game.hitTimer = setTimeout(()=>{
+      if(routeGame!==game) return;
+      game.hit = false;
+      wrapHitReset();
+    },500);
+  };
+  const wrapHitReset = ()=>{
+    const monster = document.querySelector('.route-monster');
+    monster?.removeAttribute('data-hit');
+    monster?.setAttribute('aria-label','苔石怪兽');
   };
   return wrap;
 }
