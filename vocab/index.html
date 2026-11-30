@@ -984,6 +984,9 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 @keyframes route-monster-idle{50%{transform:translateY(-5px);}}
 @keyframes route-monster-hit{25%{transform:translateX(13px) rotate(9deg) scale(.92);}65%{transform:translateX(-5px) rotate(-4deg);}}
 @media(prefers-reduced-motion:reduce){.route-art{animation:none!important;}}
+.route-manual{display:grid;grid-template-columns:clamp(76px,22vw,116px) minmax(0,1fr);align-items:center;gap:16px;}
+.route-manual img{display:block;width:100%;filter:grayscale(1);opacity:.7;}
+.route-manual[data-studied] img{filter:drop-shadow(0 0 7px #d8a044aa);opacity:1;}
 .route-stars{display:flex;gap:8px;font-size:36px;line-height:1.2;color:#886b32;}
 .route-stars .is-lit{color:#b7780a;}
 .route-door{display:grid;justify-items:center;gap:6px;background:#f8f0dc;}
@@ -8533,10 +8536,13 @@ function renderCelesteUnit(){
   wrap.innerHTML = `
     <button class="btn-ghost" id="celesteBack">← 返回路线</button>
     <h1>${esc(celesteNodeLabel(ui))}</h1>
-    <div class="card celeste-stage">
-      <h2>闯关秘籍 ${progress.studied?'✓':''}</h2>
-      <p>${progress.studied ? '本单元已学完，可以随时回来复习。' : `逐个学习本单元的 ${words.length} 个单词，再开始闯关。`}</p>
-      <button class="btn btn-primary" id="celesteStudy">${progress.studied?'复习单词':progress.studyCount?'继续学习':'开始学习'}</button>
+    <div class="card celeste-stage route-manual" ${progress.studied?'data-studied':''}>
+      <img src="/vocab/assets/route-study-manual.png" alt="${progress.studied?'已点亮的秘籍':'未点亮的秘籍'}" width="320" height="320">
+      <div>
+        <h2>闯关秘籍 ${progress.studied?'✓':''}</h2>
+        ${progress.studied?'':`<p>本单元 ${words.length} 个单词</p>`}
+        <button class="btn btn-primary" id="celesteStudy">${progress.studied?'复习单词':progress.studyCount?'继续学习':'开始学习'}</button>
+      </div>
     </div>
     <div class="card celeste-stage">
       <h2>闯关小游戏</h2>
