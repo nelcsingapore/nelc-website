@@ -1046,6 +1046,15 @@ body.celeste-route-background .celeste-track .current button{box-shadow:0 3px 0 
 .route-door-frame{display:block;width:38px;height:48px;border:3px solid #9d723d;border-radius:16px 16px 3px 3px;
   background:radial-gradient(circle at 74% 60%,#d8b66b 0 2px,transparent 3px),linear-gradient(90deg,#6b492d,#99724b);}
 .route-door:disabled{opacity:.5;}
+
+.gram-levels{margin-bottom:14px}
+.gram-set:has(.gram-lesson){display:grid;grid-template-columns:minmax(0,1fr) auto}
+.gram-lesson{grid-column:1/-1;background:var(--paper-soft,#fff8ec);border-radius:12px;padding:10px 12px}
+.gram-lesson summary{cursor:pointer;font-weight:750}
+.gram-lesson p{margin:8px 0 0;line-height:1.55}
+.gram-lesson .gram-example{font-weight:700;overflow-wrap:anywhere}
+.gram-lesson .gram-tip{font-size:13px;color:var(--ink-soft)}
+@media(max-width:560px){.gram-set:has(.gram-lesson){grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <!-- Firebase SDK (compat build, works alongside the existing plain script tag below) -->
@@ -5568,6 +5577,12 @@ function gramBlankOk(input, answers){
 function gramStripEnds(t){
   return String(t || '').replace(/^[\s"'‘“(\[]+/, '').replace(/[\s"'’”).,!?;:\]]+$/, '');
 }
+// Capitalization and punctuation lessons require an exact surface form.
+function gramOptionOk(value, blank){
+  if(blank.strict) return (blank.answers || []).some(answer => String(value ?? '').trim() === answer);
+  return gramBlankOk(value, blank.answers);
+}
+
 function gramBlanks(it){ return (it && it.blanks) || []; }
 // 一份作业的总分 = 所有空的数量，不是题数。多空题按空独立计分。
 function gramTotalBlanks(items){
@@ -5582,7 +5597,7 @@ function gramParts(stem){
 
 const GRAM_KINDS = {
   cloze:  { label:'用提示词填空', tip:'把括号里的词改成正确形式填进去' },
-  choice: { label:'二选一',       tip:'选出正确的那个' },
+  choice: { label:'选择题',       tip:'选出正确的选项' },
   fix:    { label:'改错',         tip:'点句子里错的那个词，再写出它应该是什么；整句没错就点「这句没错」' },
   order:  { label:'连词成句',     tip:'按顺序点词卡，排成一个完整的句子；点下面已排的词可以拿回来' },
   bank:   { label:'词库填空',     tip:'点上面的词，按顺序填进句子里的空；点已填的词可以拿回来' },
@@ -6583,6 +6598,27 @@ const GRAM_BANK = [
   }
 ];
 
+const GRAM_LESSONS = [
+  {"id": "learn-capitalization", "level": "基础", "topic": "大小写与句末标点", "title": "大小写与句末标点", "source": "NELC 专题", "lesson": {"rule": "句首、I、人名和地名要大写。陈述句末用句号，直接问句末用问号。", "example": "We live in Singapore. / Where is Ben?", "tip": "先找句首和专有名词，再读一遍，判断是在陈述还是提问。"}, "items": [{"id": "learn-capitalization-1", "kind": "choice", "stem": "I saw ___ at school.", "blanks": [{"answers": ["Mia"], "options": ["Mia", "mia", "MIA"], "strict": true}], "note": "先找句首和专有名词，再读一遍，判断是在陈述还是提问。"}, {"id": "learn-capitalization-2", "kind": "choice", "stem": "We live in ___.", "blanks": [{"answers": ["Singapore"], "options": ["SINGAPORE", "Singapore", "singapore"], "strict": true}], "note": "先找句首和专有名词，再读一遍，判断是在陈述还是提问。"}, {"id": "learn-capitalization-3", "kind": "choice", "stem": "___ play football after school.", "blanks": [{"answers": ["I"], "options": ["I", "i"], "strict": true}], "note": "先找句首和专有名词，再读一遍，判断是在陈述还是提问。"}, {"id": "learn-capitalization-4", "kind": "choice", "stem": "Where is the library___", "blanks": [{"answers": ["?"], "options": ["?", ".", "!"], "strict": true}], "note": "先找句首和专有名词，再读一遍，判断是在陈述还是提问。"}, {"id": "learn-capitalization-5", "kind": "choice", "stem": "This is my new bag___", "blanks": [{"answers": ["."], "options": ["!", ".", "?"], "strict": true}], "note": "先找句首和专有名词，再读一遍，判断是在陈述还是提问。"}]},
+  {"id": "learn-plurals", "level": "基础", "topic": "名词单复数", "title": "名词单复数", "source": "NELC 专题", "lesson": {"rule": "多数名词加 -s；以 -s、-sh、-ch、-x 结尾的常见名词加 -es。辅音加 y 常变 -ies。", "example": "one box → two boxes / one child → two children", "tip": "先圈数量词，再选择正确的名词形式。"}, "items": [{"id": "learn-plurals-1", "kind": "choice", "stem": "We have two ___ on the wall.", "blanks": [{"answers": ["pictures"], "options": ["pictures", "picture", "picturees"]}], "note": "先圈数量词，再选择正确的名词形式。"}, {"id": "learn-plurals-2", "kind": "choice", "stem": "The teacher has three ___ today.", "blanks": [{"answers": ["classes"], "options": ["classs", "classes", "class"]}], "note": "先圈数量词，再选择正确的名词形式。"}, {"id": "learn-plurals-3", "kind": "choice", "stem": "Mia has two ___: swimming and art.", "blanks": [{"answers": ["hobbies"], "options": ["hobby", "hobbys", "hobbies"]}], "note": "先圈数量词，再选择正确的名词形式。"}, {"id": "learn-plurals-4", "kind": "choice", "stem": "There are five ___ in the park.", "blanks": [{"answers": ["children"], "options": ["children", "child", "childs"]}], "note": "先圈数量词，再选择正确的名词形式。"}, {"id": "learn-plurals-5", "kind": "choice", "stem": "There is one ___ on the table.", "blanks": [{"answers": ["book"], "options": ["bookes", "book", "books"]}], "note": "先圈数量词，再选择正确的名词形式。"}]},
+  {"id": "learn-determiners", "level": "基础", "topic": "冠词与限定词", "title": "冠词与限定词", "source": "NELC 专题", "lesson": {"rule": "a/an 看后面紧接的音；the 指双方知道的特定事物。this/that 配单数，these/those 配复数。", "example": "an apple / a university / these books", "tip": "先判断是第一次提到、双方都知道，还是正在指近处或远处的东西。"}, "items": [{"id": "learn-determiners-1", "kind": "choice", "stem": "I would like ___ apple, please.", "blanks": [{"answers": ["an"], "options": ["an", "a"]}], "note": "先判断是第一次提到、双方都知道，还是正在指近处或远处的东西。"}, {"id": "learn-determiners-2", "kind": "choice", "stem": "Look at ___ books here in my hands.", "blanks": [{"answers": ["these"], "options": ["that", "these", "this"]}], "note": "先判断是第一次提到、双方都知道，还是正在指近处或远处的东西。"}, {"id": "learn-determiners-3", "kind": "choice", "stem": "I saw a dog outside. ___ dog was brown.", "blanks": [{"answers": ["The"], "options": ["A", "An", "The"]}], "note": "先判断是第一次提到、双方都知道，还是正在指近处或远处的东西。"}, {"id": "learn-determiners-4", "kind": "choice", "stem": "She is ___ university student.", "blanks": [{"answers": ["a"], "options": ["an", "a"]}], "note": "先判断是第一次提到、双方都知道，还是正在指近处或远处的东西。"}, {"id": "learn-determiners-5", "kind": "choice", "stem": "Which pencil do you mean? ___ one over there.", "blanks": [{"answers": ["That"], "options": ["These", "That", "This"]}], "note": "先判断是第一次提到、双方都知道，还是正在指近处或远处的东西。"}]},
+  {"id": "learn-possession", "level": "基础", "topic": "物主表达和方位", "title": "物主表达和方位", "source": "NELC 专题", "lesson": {"rule": "my/her 等后面接名词，mine/hers 可单独使用。on 表示在表面，under 表示在正下方。", "example": "This is her bag. It is hers. / The book is on the desk.", "tip": "拿起实物问 Whose…?，放下实物再问 Where…?"}, "items": [{"id": "learn-possession-1", "kind": "choice", "stem": "This is Mia’s coat. It is ___.", "blanks": [{"answers": ["hers"], "options": ["hers", "her", "she"]}], "note": "拿起实物问 Whose…?，放下实物再问 Where…?"}, {"id": "learn-possession-2", "kind": "choice", "stem": "Here is Ben’s ruler. That is ___ ruler.", "blanks": [{"answers": ["his"], "options": ["him", "his", "he"]}], "note": "拿起实物问 Whose…?，放下实物再问 Where…?"}, {"id": "learn-possession-3", "kind": "choice", "stem": "These are my shoes. The shoes are ___.", "blanks": [{"answers": ["mine"], "options": ["my", "me", "mine"]}], "note": "拿起实物问 Whose…?，放下实物再问 Where…?"}, {"id": "learn-possession-4", "kind": "choice", "stem": "The book rests on the top surface. It is ___ the table.", "blanks": [{"answers": ["on"], "options": ["on", "under", "in"]}], "note": "拿起实物问 Whose…?，放下实物再问 Where…?"}, {"id": "learn-possession-5", "kind": "choice", "stem": "The ball is directly below the chair. It is ___ the chair.", "blanks": [{"answers": ["under"], "options": ["in", "under", "on"]}], "note": "拿起实物问 Whose…?，放下实物再问 Where…?"}]},
+  {"id": "learn-present", "level": "基础", "topic": "常见动词形式", "title": "常见动词形式", "source": "NELC 专题", "lesson": {"rule": "every day 表示习惯，now 可表示正在进行的动作。一般过去时可用 yesterday 提示。", "example": "Mia reads every day. / Mia is reading now. / Mia read yesterday.", "tip": "先找时间线索，再检查主语和要写的完整动词形式。"}, "items": [{"id": "learn-present-1", "kind": "choice", "stem": "Mia ___ a book every evening.", "blanks": [{"answers": ["reads"], "options": ["reads", "read", "is read"]}], "note": "先找时间线索，再检查主语和要写的完整动词形式。"}, {"id": "learn-present-2", "kind": "choice", "stem": "Look! Ben ___ a picture now.", "blanks": [{"answers": ["is drawing"], "options": ["drew", "is drawing", "draws"]}], "note": "先找时间线索，再检查主语和要写的完整动词形式。"}, {"id": "learn-present-3", "kind": "choice", "stem": "Yesterday we ___ to the library.", "blanks": [{"answers": ["went"], "options": ["go", "are going", "went"]}], "note": "先找时间线索，再检查主语和要写的完整动词形式。"}, {"id": "learn-present-4", "kind": "choice", "stem": "These two children ___ football every Monday.", "blanks": [{"answers": ["play"], "options": ["play", "plays", "is playing"]}], "note": "先找时间线索，再检查主语和要写的完整动词形式。"}, {"id": "learn-present-5", "kind": "choice", "stem": "Did you ___ a photo yesterday?", "blanks": [{"answers": ["take"], "options": ["taken", "take", "took"]}], "note": "先找时间线索，再检查主语和要写的完整动词形式。"}]},
+  {"id": "learn-perfect", "level": "中级", "topic": "过去时与完成时", "title": "过去时与完成时", "source": "NELC 专题", "lesson": {"rule": "明确结束的时间用一般过去时；继续到现在的状态可用现在完成时。过去某个时点之前已完成，可用过去完成时。", "example": "I saw her yesterday. / I have known her since 2020. / The film had started by the time we arrived.", "tip": "先找到时间参照点，再判断动作是否仍与现在或另一个过去时点有关。"}, "items": [{"id": "learn-perfect-1", "kind": "choice", "stem": "I ___ my homework at six yesterday.", "blanks": [{"answers": ["finished"], "options": ["finished", "have finished", "finish"]}], "note": "先找到时间参照点，再判断动作是否仍与现在或另一个过去时点有关。"}, {"id": "learn-perfect-2", "kind": "choice", "stem": "She still lives here. She ___ here since 2021.", "blanks": [{"answers": ["has lived"], "options": ["lives", "has lived", "lived"]}], "note": "先找到时间参照点，再判断动作是否仍与现在或另一个过去时点有关。"}, {"id": "learn-perfect-3", "kind": "choice", "stem": "The shop was already closed when we arrived. It ___ at six.", "blanks": [{"answers": ["had closed"], "options": ["has closed", "closes", "had closed"]}], "note": "先找到时间参照点，再判断动作是否仍与现在或另一个过去时点有关。"}, {"id": "learn-perfect-4", "kind": "choice", "stem": "___ you ever visited Japan?", "blanks": [{"answers": ["Have"], "options": ["Have", "Did", "Are"]}], "note": "先找到时间参照点，再判断动作是否仍与现在或另一个过去时点有关。"}, {"id": "learn-perfect-5", "kind": "choice", "stem": "When I got home, I realised I ___ my bag at school.", "blanks": [{"answers": ["had left"], "options": ["leave", "had left", "have left"]}], "note": "先找到时间参照点，再判断动作是否仍与现在或另一个过去时点有关。"}]},
+  {"id": "learn-modals", "level": "中级", "topic": "情态动词的意义", "title": "情态动词的意义", "source": "NELC 专题", "lesson": {"rule": "mustn’t 表禁止；don’t have to 表不必。should 给建议，might 表可能。", "example": "You mustn’t touch that wire. / You don’t have to stay.", "tip": "把句子先说成「一定要、不能、不必、应该、可能」，再选形式。"}, "items": [{"id": "learn-modals-1", "kind": "choice", "stem": "It is against the rules. You ___ use your phone here.", "blanks": [{"answers": ["mustn’t"], "options": ["mustn’t", "don’t have to", "might"]}], "note": "把句子先说成「一定要、不能、不必、应该、可能」，再选形式。"}, {"id": "learn-modals-2", "kind": "choice", "stem": "The museum is free. You ___ pay to enter.", "blanks": [{"answers": ["don’t have to"], "options": ["mustn’t", "don’t have to", "must"]}], "note": "把句子先说成「一定要、不能、不必、应该、可能」，再选形式。"}, {"id": "learn-modals-3", "kind": "choice", "stem": "I’m not sure where Ben is. He ___ be in the library.", "blanks": [{"answers": ["might"], "options": ["mustn’t", "has to", "might"]}], "note": "把句子先说成「一定要、不能、不必、应该、可能」，再选形式。"}, {"id": "learn-modals-4", "kind": "choice", "stem": "If your eyes are tired, you ___ take a short break. That is my advice.", "blanks": [{"answers": ["should"], "options": ["should", "mustn’t", "can’t"]}], "note": "把句子先说成「一定要、不能、不必、应该、可能」，再选形式。"}, {"id": "learn-modals-5", "kind": "choice", "stem": "Everyone is required to sign in. You ___ sign in at the door.", "blanks": [{"answers": ["must"], "options": ["don’t have to", "must", "might"]}], "note": "把句子先说成「一定要、不能、不必、应该、可能」，再选形式。"}]},
+  {"id": "learn-passive", "level": "中级", "topic": "被动语态", "title": "被动语态", "source": "NELC 专题", "lesson": {"rule": "主语接受动作时用 be + 过去分词，时态体现在 be 上。by 可补充施动者。", "example": "They built the bridge in 2010. → The bridge was built in 2010.", "tip": "先圈出接受动作的事物，再找时间词，最后选过去分词。"}, "items": [{"id": "learn-passive-1", "kind": "choice", "stem": "The bridge ___ in 2010.", "blanks": [{"answers": ["was built"], "options": ["was built", "is built", "built"]}], "note": "先圈出接受动作的事物，再找时间词，最后选过去分词。"}, {"id": "learn-passive-2", "kind": "choice", "stem": "English ___ in many countries.", "blanks": [{"answers": ["is spoken"], "options": ["is speaking", "is spoken", "speaks"]}], "note": "先圈出接受动作的事物，再找时间词，最后选过去分词。"}, {"id": "learn-passive-3", "kind": "choice", "stem": "The prizes ___ tomorrow.", "blanks": [{"answers": ["will be given"], "options": ["will give", "are giving", "will be given"]}], "note": "先圈出接受动作的事物，再找时间词，最后选过去分词。"}, {"id": "learn-passive-4", "kind": "choice", "stem": "This room ___ every morning.", "blanks": [{"answers": ["is cleaned"], "options": ["is cleaned", "cleans", "has cleaning"]}], "note": "先圈出接受动作的事物，再找时间词，最后选过去分词。"}, {"id": "learn-passive-5", "kind": "choice", "stem": "The missing books ___ yesterday.", "blanks": [{"answers": ["were found"], "options": ["found", "were found", "was found"]}], "note": "先圈出接受动作的事物，再找时间词，最后选过去分词。"}]},
+  {"id": "learn-relatives", "level": "中级", "topic": "关系从句", "title": "关系从句", "source": "NELC 专题", "lesson": {"rule": "who 可指人，which 可指事物，where 引出地点里的情况。限定性从句中，that 有时也可指人或事物。", "example": "The girl who won the race is my sister. / This is the place where we met.", "tip": "先找从句在说明哪一个人、哪件事或哪个地方。"}, "items": [{"id": "learn-relatives-1", "kind": "choice", "stem": "The woman ___ teaches us science is Ms Tan.", "blanks": [{"answers": ["who"], "options": ["who", "where", "what"]}], "note": "先找从句在说明哪一个人、哪件事或哪个地方。"}, {"id": "learn-relatives-2", "kind": "choice", "stem": "This is the room ___ we practise music.", "blanks": [{"answers": ["where"], "options": ["what", "where", "who"]}], "note": "先找从句在说明哪一个人、哪件事或哪个地方。"}, {"id": "learn-relatives-3", "kind": "choice", "stem": "The book ___ is on the desk is mine.", "blanks": [{"answers": ["which"], "options": ["who", "where", "which"]}], "note": "先找从句在说明哪一个人、哪件事或哪个地方。"}, {"id": "learn-relatives-4", "kind": "choice", "stem": "Do you know the boy ___ is holding the flag?", "blanks": [{"answers": ["who"], "options": ["who", "which", "where"]}], "note": "先找从句在说明哪一个人、哪件事或哪个地方。"}, {"id": "learn-relatives-5", "kind": "choice", "stem": "That is the park ___ we first met.", "blanks": [{"answers": ["where"], "options": ["what", "where", "who"]}], "note": "先找从句在说明哪一个人、哪件事或哪个地方。"}]},
+  {"id": "learn-conditionals", "level": "中级", "topic": "零、第一与第二条件句", "title": "零、第一与第二条件句", "source": "NELC 专题", "lesson": {"rule": "事实规律常用 if + 现在时、现在时；真实未来可用 if + 现在时、will；假设现在常用 if + 过去式、would。", "example": "If you heat ice, it melts. / If it rains, we will stay home. / If I had wings, I would fly.", "tip": "先问这是规律、可能发生的事，还是想象中的事。"}, "items": [{"id": "learn-conditionals-1", "kind": "choice", "stem": "If you heat ice, it ___ under normal conditions.", "blanks": [{"answers": ["melts"], "options": ["melts", "would melt", "melted"]}], "note": "先问这是规律、可能发生的事，还是想象中的事。"}, {"id": "learn-conditionals-2", "kind": "choice", "stem": "If it rains tomorrow, we ___ indoors.", "blanks": [{"answers": ["will play"], "options": ["would have played", "will play", "played"]}], "note": "先问这是规律、可能发生的事，还是想象中的事。"}, {"id": "learn-conditionals-3", "kind": "choice", "stem": "If I had wings, I ___ across the sea.", "blanks": [{"answers": ["would fly"], "options": ["will fly", "flew", "would fly"]}], "note": "先问这是规律、可能发生的事，还是想象中的事。"}, {"id": "learn-conditionals-4", "kind": "choice", "stem": "If you ___ early tomorrow, we’ll start at nine.", "blanks": [{"answers": ["arrive"], "options": ["arrive", "will arrive", "arrived"]}], "note": "先问这是规律、可能发生的事，还是想象中的事。"}, {"id": "learn-conditionals-5", "kind": "choice", "stem": "If I knew her number, I ___ her now.", "blanks": [{"answers": ["would call"], "options": ["called", "would call", "will call"]}], "note": "先问这是规律、可能发生的事，还是想象中的事。"}]},
+  {"id": "learn-reported", "level": "中级", "topic": "间接引语与间接问句", "title": "间接引语与间接问句", "source": "NELC 专题", "lesson": {"rule": "转述时留意代词、时间和时态。间接问句里用陈述语序，yes/no 问句可用 if 或 whether。", "example": "“Where does Ben live?” → She asked where Ben lived.", "tip": "先找说话人和人称，再把问句排回「主语 + 动词」。"}, "items": [{"id": "learn-reported-1", "kind": "choice", "stem": "She asked where Ben ___.", "blanks": [{"answers": ["lived"], "options": ["lived", "did live", "does live"]}], "note": "先找说话人和人称，再把问句排回「主语 + 动词」。"}, {"id": "learn-reported-2", "kind": "choice", "stem": "He asked me ___ I liked the book.", "blanks": [{"answers": ["if"], "options": ["what", "if", "that"]}], "note": "先找说话人和人称，再把问句排回「主语 + 动词」。"}, {"id": "learn-reported-3", "kind": "choice", "stem": "“I was tired.” Mia said that ___ had been tired.", "blanks": [{"answers": ["she"], "options": ["I", "they", "she"]}], "note": "先找说话人和人称，再把问句排回「主语 + 动词」。"}, {"id": "learn-reported-4", "kind": "choice", "stem": "Could you tell me where the library ___?", "blanks": [{"answers": ["is"], "options": ["is", "does", "be"]}], "note": "先找说话人和人称，再把问句排回「主语 + 动词」。"}, {"id": "learn-reported-5", "kind": "choice", "stem": "The teacher told us ___ the door quietly.", "blanks": [{"answers": ["to close"], "options": ["closed", "to close", "close"]}], "note": "先找说话人和人称，再把问句排回「主语 + 动词」。"}]},
+  {"id": "learn-mixed-conditionals", "level": "高级", "topic": "第三条件句与混合条件句", "title": "第三条件句与混合条件句", "source": "NELC 专题", "lesson": {"rule": "过去事实的反面用 if + had done；过去结果用 would have done，现在结果可用 would + 原形。", "example": "If we had left earlier, we would have caught the bus. / If I had studied medicine, I would be a doctor now.", "tip": "分别标出条件所指时间和结果所指时间。"}, "items": [{"id": "learn-mixed-conditionals-1", "kind": "choice", "stem": "If you had called last night, I ___ the door for you.", "blanks": [{"answers": ["would have opened"], "options": ["would have opened", "would open", "will open"]}], "note": "分别标出条件所指时间和结果所指时间。"}, {"id": "learn-mixed-conditionals-2", "kind": "choice", "stem": "If he ___ the map yesterday, he wouldn’t have got lost.", "blanks": [{"answers": ["had checked"], "options": ["would check", "had checked", "checks"]}], "note": "分别标出条件所指时间和结果所指时间。"}, {"id": "learn-mixed-conditionals-3", "kind": "choice", "stem": "If I had taken that job, I ___ in Tokyo now.", "blanks": [{"answers": ["would be living"], "options": ["would have lived there before taking it", "had lived", "would be living"]}], "note": "分别标出条件所指时间和结果所指时间。"}, {"id": "learn-mixed-conditionals-4", "kind": "choice", "stem": "If they had not missed the train, they ___ on time yesterday.", "blanks": [{"answers": ["would have arrived"], "options": ["would have arrived", "will arrive", "would arrive"]}], "note": "分别标出条件所指时间和结果所指时间。"}, {"id": "learn-mixed-conditionals-5", "kind": "choice", "stem": "If she ___ more careful by nature, she might not have made that mistake yesterday.", "blanks": [{"answers": ["were"], "options": ["will be", "were", "is"]}], "note": "分别标出条件所指时间和结果所指时间。"}]},
+  {"id": "learn-inversion", "level": "高级", "topic": "否定与限制性倒装", "title": "否定与限制性倒装", "source": "NELC 专题", "lesson": {"rule": "句首出现 Never、Rarely、Not until、Only after 等时，相关主句常用助动词 + 主语。", "example": "Never have I seen such a view. / Only after lunch did we start.", "tip": "先找触发倒装的句首成分，再确定哪个分句需要换语序。"}, "items": [{"id": "learn-inversion-1", "kind": "choice", "stem": "Never ___ such a bright moon before.", "blanks": [{"answers": ["have I seen"], "options": ["have I seen", "I have seen", "I saw"]}], "note": "先找触发倒装的句首成分，再确定哪个分句需要换语序。"}, {"id": "learn-inversion-2", "kind": "choice", "stem": "Only after the call ___ the problem.", "blanks": [{"answers": ["did we understand"], "options": ["understood we", "did we understand", "we understood"]}], "note": "先找触发倒装的句首成分，再确定哪个分句需要换语序。"}, {"id": "learn-inversion-3", "kind": "choice", "stem": "Not until the bus left ___ my mistake.", "blanks": [{"answers": ["did I notice"], "options": ["I noticed", "noticed I", "did I notice"]}], "note": "先找触发倒装的句首成分，再确定哪个分句需要换语序。"}, {"id": "learn-inversion-4", "kind": "choice", "stem": "Rarely ___ before sunrise.", "blanks": [{"answers": ["does the shop open"], "options": ["does the shop open", "the shop opens", "opens the shop does"]}], "note": "先找触发倒装的句首成分，再确定哪个分句需要换语序。"}, {"id": "learn-inversion-5", "kind": "choice", "stem": "No sooner had we arrived ___ it started to rain.", "blanks": [{"answers": ["than"], "options": ["that", "than", "when"]}], "note": "先找触发倒装的句首成分，再确定哪个分句需要换语序。"}]},
+  {"id": "learn-participles", "level": "高级", "topic": "分词结构与主语", "title": "分词结构与主语", "source": "NELC 专题", "lesson": {"rule": "分词短语的隐含主语通常要与主句主语一致。-ing 常表主动，过去分词可表被动或状态。", "example": "Walking home, I saw a fox. / Built in 1900, the bridge is still in use.", "tip": "问「谁在做这个动作」或「什么受到这个动作」，再对照主句主语。"}, "items": [{"id": "learn-participles-1", "kind": "choice", "stem": "Walking to school, ___ a fox near the gate.", "blanks": [{"answers": ["Mia saw"], "options": ["Mia saw", "a fox appeared", "the gate opened"]}], "note": "问「谁在做这个动作」或「什么受到这个动作」，再对照主句主语。"}, {"id": "learn-participles-2", "kind": "choice", "stem": "___ in 1900, the bridge is still in use.", "blanks": [{"answers": ["Built"], "options": ["To build", "Built", "Building"]}], "note": "问「谁在做这个动作」或「什么受到这个动作」，再对照主句主语。"}, {"id": "learn-participles-3", "kind": "choice", "stem": "___ the report, Ben turned off his computer.", "blanks": [{"answers": ["Having finished"], "options": ["Having been finished", "To be finished", "Having finished"]}], "note": "问「谁在做这个动作」或「什么受到这个动作」，再对照主句主语。"}, {"id": "learn-participles-4", "kind": "choice", "stem": "___ by the noise, the baby began to cry.", "blanks": [{"answers": ["Startled"], "options": ["Startled", "Startling", "To startle"]}], "note": "问「谁在做这个动作」或「什么受到这个动作」，再对照主句主语。"}, {"id": "learn-participles-5", "kind": "choice", "stem": "Seeing dark clouds ahead, ___ an umbrella.", "blanks": [{"answers": ["we took"], "options": ["the umbrella opened itself", "we took", "the path got wet"]}], "note": "问「谁在做这个动作」或「什么受到这个动作」，再对照主句主语。"}]},
+  {"id": "learn-advanced-passive", "level": "高级", "topic": "报告式被动与使役结构", "title": "报告式被动与使役结构", "source": "NELC 专题", "lesson": {"rule": "报道可用 is said to；服务他人代做可用 have/get + 物品 + 过去分词。", "example": "The painting is believed to be genuine. / I had my bike repaired.", "tip": "区分「据说」「让别人做」「自己做」，再选结构。"}, "items": [{"id": "learn-advanced-passive-1", "kind": "choice", "stem": "The painting is believed ___ genuine.", "blanks": [{"answers": ["to be"], "options": ["to be", "being", "that it is"]}], "note": "区分「据说」「让别人做」「自己做」，再选结构。"}, {"id": "learn-advanced-passive-2", "kind": "choice", "stem": "The explorer is thought ___ the island in 1890.", "blanks": [{"answers": ["to have reached"], "options": ["to be reached", "to have reached", "reaching"]}], "note": "区分「据说」「让别人做」「自己做」，再选结构。"}, {"id": "learn-advanced-passive-3", "kind": "choice", "stem": "I had my bike ___ at the shop yesterday.", "blanks": [{"answers": ["repaired"], "options": ["repair", "to repair", "repaired"]}], "note": "区分「据说」「让别人做」「自己做」，再选结构。"}, {"id": "learn-advanced-passive-4", "kind": "choice", "stem": "We are getting the windows ___ this week.", "blanks": [{"answers": ["cleaned"], "options": ["cleaned", "cleaning", "to clean"]}], "note": "区分「据说」「让别人做」「自己做」，再选结构。"}, {"id": "learn-advanced-passive-5", "kind": "choice", "stem": "It ___ that the building is over 100 years old.", "blanks": [{"answers": ["is said"], "options": ["is saying", "is said", "said"]}], "note": "区分「据说」「让别人做」「自己做」，再选结构。"}]},
+  {"id": "learn-advanced-relatives", "level": "高级", "topic": "非限定与缩减关系从句", "title": "非限定与缩减关系从句", "source": "NELC 专题", "lesson": {"rule": "逗号隔开的补充说明通常用 who/which，缩减结构可用 -ing 或过去分词。", "example": "My bike, which is blue, is outside. / The books written by her are popular.", "tip": "先看逗号判断信息是否为补充，再看说明对象与动作是主动还是被动。"}, "items": [{"id": "learn-advanced-relatives-1", "kind": "choice", "stem": "My aunt, ___ lives in Tokyo, is visiting us.", "blanks": [{"answers": ["who"], "options": ["who", "that", "where"]}], "note": "先看逗号判断信息是否为补充，再看说明对象与动作是主动还是被动。"}, {"id": "learn-advanced-relatives-2", "kind": "choice", "stem": "The bridge, ___ was built in 1910, needs repairs.", "blanks": [{"answers": ["which"], "options": ["what", "which", "that"]}], "note": "先看逗号判断信息是否为补充，再看说明对象与动作是主动还是被动。"}, {"id": "learn-advanced-relatives-3", "kind": "choice", "stem": "The students ___ by the gate are waiting for a bus.", "blanks": [{"answers": ["standing"], "options": ["stood", "are standing", "standing"]}], "note": "先看逗号判断信息是否为补充，再看说明对象与动作是主动还是被动。"}, {"id": "learn-advanced-relatives-4", "kind": "choice", "stem": "The cakes ___ this morning are already sold out.", "blanks": [{"answers": ["made"], "options": ["made", "making", "make"]}], "note": "先看逗号判断信息是否为补充，再看说明对象与动作是主动还是被动。"}, {"id": "learn-advanced-relatives-5", "kind": "choice", "stem": "He missed the bus, ___ meant he was late.", "blanks": [{"answers": ["which"], "options": ["what", "which", "that"]}], "note": "先看逗号判断信息是否为补充，再看说明对象与动作是主动还是被动。"}]},
+  {"id": "learn-cohesion", "level": "高级", "topic": "让步、强调与平行结构", "title": "让步、强调与平行结构", "source": "NELC 专题", "lesson": {"rule": "although 接从句，despite 接名词或 -ing；not only … but also 尽量连接平行成分。", "example": "Although it rained, we went out. / Despite the rain, we went out.", "tip": "先看空格后是一个完整句还是名词短语，再检查相连结构是否对称。"}, "items": [{"id": "learn-cohesion-1", "kind": "choice", "stem": "___ the rain, we played outside.", "blanks": [{"answers": ["Despite"], "options": ["Despite", "Although", "Even though"]}], "note": "先看空格后是一个完整句还是名词短语，再检查相连结构是否对称。"}, {"id": "learn-cohesion-2", "kind": "choice", "stem": "___ it was raining, we played outside.", "blanks": [{"answers": ["Although"], "options": ["Because of", "Although", "Despite"]}], "note": "先看空格后是一个完整句还是名词短语，再检查相连结构是否对称。"}, {"id": "learn-cohesion-3", "kind": "choice", "stem": "She enjoys not only reading stories but also ___ them.", "blanks": [{"answers": ["writing"], "options": ["to write", "written", "writing"]}], "note": "先看空格后是一个完整句还是名词短语，再检查相连结构是否对称。"}, {"id": "learn-cohesion-4", "kind": "choice", "stem": "It was Mia ___ found the missing bag.", "blanks": [{"answers": ["who"], "options": ["who", "where", "what"]}], "note": "先看空格后是一个完整句还是名词短语，再检查相连结构是否对称。"}, {"id": "learn-cohesion-5", "kind": "choice", "stem": "He spoke slowly ___ everyone could follow.", "blanks": [{"answers": ["so that"], "options": ["because of", "so that", "despite"]}], "note": "先看空格后是一个完整句还是名词短语，再检查相连结构是否对称。"}]}
+];
+GRAM_BANK.push(...GRAM_LESSONS);
+
 function gramSet(gid){ return GRAM_BANK.find(g=>g.id === gid) || GRAM_BANK[0]; }
 
 /* ---------- 学生端：答题 ---------- */
@@ -6623,16 +6659,31 @@ function renderGramHome(){
   const p = state.profile;
   const hist = (p && p.gramHistory || []).slice().reverse();
   const best = {};
+  const levels = ['基础', '中级', '高级', '原有题库'];
+  const active = levels.includes(state.gramLevel) ? state.gramLevel : '基础';
+  const visible = active === '原有题库' ? GRAM_BANK.filter(set=>!set.lesson) : GRAM_LESSONS.filter(set=>set.level===active);
   hist.forEach(h=>{ if(!best[h.label]) best[h.label] = h; });   // 每套只留最近一次
 
   const wrap = document.createElement('div');
   wrap.innerHTML = `
     <div class="session-head">
       <div>
-        <h2 style="margin:0;">📝 语法练习</h2>
-        <div style="font-size:12.5px; color:var(--ink-soft);">选一套开始；做完立刻看到对错和讲解</div>
+        <h2 style="margin:0;">📝 语法学习与练习</h2>
+        <div style="font-size:12.5px; color:var(--ink-soft);">先看知识点和例句，再练 5 道题。原有题库可用来做综合复习。</div>
       </div>
     </div>
+
+    <section class="card" aria-labelledby="gram-games-title" style="margin-bottom:14px;">
+      <h3 id="gram-games-title" style="margin:0 0 8px;">游戏入口</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn btn-ghost" href="https://nelc.sg/classroom/">彩色词汇课堂</a>
+        <a class="btn btn-ghost" href="https://nelc.sg/classroom/IV/">不规则动词 · 打怪兽</a>
+      </div>
+      <details class="gram-lesson" style="margin-top:10px;">
+        <summary>付费词汇游戏 · 待开放</summary>
+        <p>词汇闯关和角色换装的付费入口正在筹备，开放后可从这里进入。</p>
+      </details>
+    </section>
 
     ${hist.length ? `
       <div class="stat-row">
@@ -6640,8 +6691,11 @@ function renderGramHome(){
         <div class="stat"><div class="num">${pct(hist.reduce((a,h)=>a+h.correct,0), hist.reduce((a,h)=>a+h.total,0))}%</div><div class="lbl">总正确率</div></div>
       </div>` : ''}
 
+    <nav class="chip-row gram-levels" aria-label="语法级别">
+      ${levels.map(level=>`<button class="chip ${level===active?'chip-on':''}" type="button" data-gram-level="${esc(level)}" aria-pressed="${level===active}">${esc(level)}</button>`).join('')}
+    </nav>
     <div class="gram-set-list">
-      ${GRAM_BANK.map(set=>{
+      ${visible.map(set=>{
         const st = gramSetStats(set);
         const last = best[set.title];
         return `
@@ -6653,11 +6707,26 @@ function renderGramHome(){
                 set.source ? ` · <span class="gram-set-src">${esc(set.source)}</span>` : ''}</div>
               ${last ? `<div class="gram-set-last">上次：${last.correct} / ${last.total}（${pct(last.correct, last.total)}%）· ${esc(last.date)}</div>` : ''}
             </div>
-            <button class="btn btn-orange" data-set="${esc(set.id)}">${last ? '再练一次' : '开始'} →</button>
+            ${set.lesson ? `
+              <details class="gram-lesson">
+                <summary>先学知识点</summary>
+                <p>${esc(set.lesson.rule)}</p>
+                <p class="gram-example" lang="en">${esc(set.lesson.example)}</p>
+                <p class="gram-tip">${esc(set.lesson.tip)}</p>
+              </details>
+            ` : ''}
+            <button class="btn btn-orange" data-set="${esc(set.id)}">${last ? '再练一次' : set.lesson ? '做 5 道题' : '开始'} →</button>
           </div>`;
       }).join('')}
     </div>`;
 
+  wrap.querySelectorAll('[data-gram-level]').forEach(b=>{
+    b.onclick = ()=>{
+      state.gramLevel=b.dataset.gramLevel;
+      render();
+      document.querySelector('[data-gram-level][aria-pressed="true"]')?.focus();
+    };
+  });
   wrap.querySelectorAll('[data-set]').forEach(b=>{
     b.onclick = ()=>{
       const set = GRAM_BANK.find(x=>x.id === b.dataset.set);
@@ -6863,7 +6932,7 @@ function renderGramRun(){
       btn.disabled = true;
       const chosen = (last && last.inputs && last.inputs[i]) || '';
       if(btn.dataset.val === chosen) btn.classList.add('gram-opt-on');
-      if(gramBlankOk(btn.dataset.val, b.answers)) btn.classList.add('gram-opt-right');
+      if(gramOptionOk(btn.dataset.val, b)) btn.classList.add('gram-opt-right');
     });
     const right = (last && last.perBlank || []).filter(Boolean).length;
     wrap.querySelector('#gFeed').innerHTML = `
@@ -6919,7 +6988,7 @@ function renderGramRun(){
                 : g.fixWord + ' → ' + (corr || '(空)');
       }
     } else {
-      perBlank = blanks.map((b, i)=>gramBlankOk(vals[i], b.answers));
+      perBlank = blanks.map((b, i)=>gramOptionOk(vals[i], b));
     }
     g.results.push({
       id: it.id,
