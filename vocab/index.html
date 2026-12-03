@@ -2706,123 +2706,6 @@ async function enterAppWithProfile(p){
    "听不到声音"可能卡在很多环节：浏览器不支持、没装英语语音、没有用户手势解锁、
    系统静音、Safari 拦了自动播放。这里把每一步的真实状态查出来告诉用户，
    而不是笼统地说一句"朗读失败"。 */
-/* ---------- 登录自检 ----------
-   "登录失败"四个字没法排查。这里把每一环的真实状态查出来：
-   打开方式、域名授权、本地存储、以及真的去点一次 Google 登录看返回什么错误码。 */
-function openLoginCheck(){
-  const overlay = document.createElement('div');
-  overlay.className = 'overlay';
-  const close = ()=>overlay.remove();
-  overlay.onclick = e=>{ if(e.target === overlay) close(); };
-
-  const row = (st, text, hint)=>`
-    <div class="sc-row">
-      <span class="sc-dot sc-${st}"></span>
-      <div><div>${text}</div>${hint?`<div class="sc-hint">${hint}</div>`:''}</div>
-    </div>`;
-
-  const isFile = location.protocol === 'file:';
-  const host = location.hostname || '(无)';
-  const localHost = ['localhost','127.0.0.1'].includes(host);
-  let storageOk = true;
-  try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); }catch(e){ storageOk = false; }
-  const cfgHost = (typeof firebaseConfig !== 'undefined' && firebaseConfig.authDomain) || '';
-
-  let html = '';
-  html += CLOUD_OK
-    ? row('ok', 'Firebase 已加载')
-    : row('bad', 'Firebase 没能加载', '脚本来自 gstatic.com，可能被网络拦截了。访客模式不受影响。');
-
-  html += isFile
-    ? row('bad', '当前是 file:// 直接打开的文件',
-          'Google 登录<b>不支持</b>这种打开方式（Firebase 不接受 file:// 来源）。<br>要用账号功能，必须通过网址访问 —— 部署到 Firebase Hosting 或 GitHub Pages 之后再试。')
-    : row('ok', `通过网址访问：${esc(location.origin)}`);
-
-  if(!isFile){
-    html += localHost
-      ? row('ok', 'localhost 默认已在 Firebase 授权列表里')
-      : row('warn', `域名 ${esc(host)} 需要在 Firebase 里授权`,
-            `Firebase 控制台 → Authentication → Settings → 已获授权的网域 → 添加 <code>${esc(host)}</code>。<br>没加会报 auth/unauthorized-domain。`);
-  }
-
-  html += storageOk
-    ? row('ok', '浏览器允许本地存储')
-    : row('bad', '浏览器禁用了本地存储 / Cookie',
-          '无痕模式或隐私设置会导致 Google 登录失败。可以改用用户名密码登录。');
-
-  html += row('warn', 'Google 登录需要在 Firebase 里先启用',
-    'Authentication → Sign-in method → Google → 启用 → 选一个「项目支持电子邮件」→ 保存。<br>没启用会报 auth/operation-not-allowed。');
-
-  html += `<div id="lcDb">${row('wait','正在测试数据库连接…')}</div>`;
-
-  html += `<div class="sc-raw">技术细节：protocol=${location.protocol} host=${esc(host)} authDomain=${esc(cfgHost)} cloud=${CLOUD_OK} storage=${storageOk}</div>`;
-
-  overlay.innerHTML = `
-    <div class="sheet" style="max-width:560px;">
-      <div class="sheet-head">
-        <h3 style="margin:0;">🔑 登录自检</h3>
-        <button class="btn-ghost" id="lcClose">关闭</button>
-      </div>
-      <div id="lcBody">${html}</div>
-      <div id="lcResult"></div>
-      <button class="btn btn-orange btn-block" id="lcTry" style="margin-top:14px;" ${(!CLOUD_OK||isFile)?'disabled':''}>
-        实际试一次 Google 登录
-      </button>
-      <p style="font-size:12px; color:var(--ink-soft); margin:10px 0 0;">
-        会真的弹出 Google 登录窗口。失败的话，这里会显示确切的错误码和对应的修复步骤。
-      </p>
-    </div>`;
-  document.body.appendChild(overlay);
-  overlay.querySelector('#lcClose').onclick = close;
-
-  /* 单独测一次 Firestore。Auth 和 Firestore 是两套服务、两个域名，
-     Auth 通了不代表数据库也通 —— unavailable 就是这么来的。 */
-  (async ()=>{
-    const slot = overlay.querySelector('#lcDb');
-    if(!slot) return;
-    if(!CLOUD_OK){ slot.innerHTML = row('bad','数据库没法测试','Firebase 都没加载起来。'); return; }
-    try{
-      /* 探测用 usernames 集合：它的规则是 allow read: if true，未登录也能读。
-         不能用 __probe__ 这种名字 —— Firestore 里双下划线开头是保留前缀，
-         查询会直接返回 invalid-argument，自检就会误报"连不上"。 */
-      await Promise.race([
-        db.collection('usernames').limit(1).get(),
-        new Promise((_,rej)=>setTimeout(()=>rej({code:'deadline-exceeded'}), 8000))
-      ]);
-      slot.innerHTML = row('ok','Firestore 数据库连得上');
-    }catch(err){
-      const code = String((err && (err.code||err.message))||'').replace('firestore/','');
-      if(code === 'permission-denied'){
-        slot.innerHTML = row('ok','Firestore 连得上（探测被安全规则拒绝属正常）');
-      }else{
-        slot.innerHTML = row('bad', `Firestore 连不上：${esc(code)}`,
-          '这一步不通的话，即使 Google 登录成功也会卡住。常见原因：<br>'
-        + '① 这个 Firebase 项目<b>还没创建 Firestore 数据库</b> —— 控制台 → Firestore Database → 创建数据库；<br>'
-        + '② 网络或代理挡住了 firestore.googleapis.com（和 Auth 不是同一个域名，可能只挡住其中一个）；<br>'
-        + '③ 浏览器扩展拦截了请求。<br>'
-        + '本版已自动改用长轮询并重试三次，仍不通就说明是上面这几种。');
-      }
-    }
-  })();
-
-  const tryBtn = overlay.querySelector('#lcTry');
-  if(tryBtn) tryBtn.onclick = async ()=>{
-    const out = overlay.querySelector('#lcResult');
-    tryBtn.disabled = true; tryBtn.textContent = '正在打开 Google 登录…';
-    out.innerHTML = '';
-    try{
-      const p = await signInWithGoogle();
-      out.innerHTML = row('ok', `登录成功：${esc(p.username)}`, '说明配置没问题。');
-      setTimeout(async ()=>{ close(); await enterAppWithProfile(p); render(); }, 900);
-    }catch(err){
-      const code = (err && err.code) || '(无错误码)';
-      out.innerHTML = row('bad', `失败：${esc(code)}`, esc(friendlyAuthError(err)))
-        + `<div class="sc-raw">${esc((err && err.message) || '')}</div>`;
-      tryBtn.disabled = false; tryBtn.textContent = '再试一次';
-    }
-  };
-}
-
 function openSoundCheck(){
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
@@ -3186,23 +3069,17 @@ function renderAuth(){
       </button>` : ''}
       <div class="divider">${ACCOUNTS_ENABLED ? '不想注册？' : '开始练习'}</div>
       <button class="btn btn-outline btn-block" id="guestBtn">
-        ${resumeGuest ? '继续上次的访客练习 →' : '直接开始练，不用注册 →'}
+        ${resumeGuest ? '继续上次的访客练习 →' : '游客访问'}
       </button>
       <button class="btn-ghost btn-block" id="hwCodeAuth" style="margin-top:10px;">📋 我有作业码</button>
       ${resumeGuest ? `<p class="guest-resume">这台设备上有访客记录：学过 ${resumeStats.learned} 个词${resumeStats.dSeen?` · 听写 ${resumeStats.dOk}/${resumeStats.dSeen}`:''}</p>` : ''}
 
-      ${ACCOUNTS_ENABLED ? `
-      <button class="btn-ghost btn-block" id="loginCheck" style="margin-top:10px;">🔑 登录有问题？点这里自检</button>` : ''}
+      ${CLOUD_OK ? '' : `
       <div class="index-note">
-        ${CLOUD_OK ? '' : (ACCOUNTS_ENABLED
-          ? '<b>现在连不上服务器</b>，注册和登录暂时用不了 —— 但访客模式完全不需要联网，可以照常背单词和听写。<br><br>'
-          : '<b>账号功能还没开通</b>，目前用访客模式练习 —— 词汇量检测、听写、单词本全都能用，进度存在这台设备上。<br><br>')}
-        <b>访客模式</b>能用全部功能（词汇量检测、听写、单词本），进度存在这台设备上，<b>换设备或清浏览器数据就没了</b>。
         ${ACCOUNTS_ENABLED
-          ? '随时可以注册，练过的记录会自动并进新账号。用户名随便起一个能记住的就行；邮箱要填真实可用的 —— 忘记密码时只能靠它找回。<br><br>'
-            + '<b>老师</b>：直接用教师账号在上面登录即可，会自动进入教师视图，不用另找入口。'
-          : '以后开通账号功能时，这台设备上练过的记录可以并进新账号。'}
-      </div>
+          ? '<b>现在连不上服务器</b>，注册和登录暂时用不了 —— 但访客模式完全不需要联网，可以照常背单词和听写。'
+          : '<b>账号功能还没开通</b>，目前用访客模式练习 —— 词汇量检测、听写、单词本全都能用，进度存在这台设备上。'}
+      </div>`}
     </div>`;
 
   wrap.querySelectorAll('.tab').forEach(t=>{
@@ -3259,7 +3136,6 @@ function renderAuth(){
     enterAppWithProfile(p);
     render();
   };
-  on('#loginCheck', openLoginCheck);
   on('#forgotBtn', async ()=>{
     const u = wrap.querySelector('#uname').value.trim();
     if(!u){ state.errorMsg = '先在上面填一下用户名或邮箱，再点忘记密码。'; render(); return; }
