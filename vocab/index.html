@@ -133,7 +133,7 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
   .test-progress{ display:flex; align-items:center; gap:12px; margin-bottom:26px; }
   .test-progress .bar{ flex:1; height:8px; border-radius:6px; background:var(--teal-light); overflow:hidden;}
   .test-progress .bar-fill{ height:100%; background:linear-gradient(90deg,var(--teal),var(--navy)); transition:width .3s; }
-  .test-progress .count{ font-size:13px; font-weight:700; color:var(--ink-soft); white-space:nowrap;}
+  .test-progress .count{ font-size:14px; font-weight:700; color:var(--ink-soft); white-space:nowrap;}
   .q-word{ font-family:'Fraunces',serif; font-size:30px; color:var(--navy); margin:6px 0 3px;}
   .q-pos{ font-size:13px; color:var(--teal); font-style:italic; margin-bottom:22px;}
   .options{ display:grid; gap:11px; }
@@ -143,6 +143,10 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
     transition:.12s;
   }
   .option:hover{ border-color:var(--teal); background:var(--teal-light); }
+  /* 听写的看词选义 / 听音选义：这一屏要读的就是这几行中文，
+     14.5px 比下面的批改文字还小。放大一档，只圈 #cOpts ——
+     .option 这个类词汇量检测、学习流程、小测验都在用，版式不一样。 */
+  #cOpts .option{ font-size:20px; line-height:1.4; padding:16px 20px; text-align:center; font-weight:500; }
   .option.picked-correct{ border-color:#3E8E5B; background:#E7F5EC; }
   .option.picked-wrong{ border-color:#B4432D; background:#FBEAE6; }
 
@@ -401,24 +405,27 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
   .dict-prompt-cn{ padding:18px 0 6px; }
   .dict-cn-speak{ font-size:20px; vertical-align:middle; margin-left:4px; }
   .dict-cn{ font-size:30px; font-weight:700; color:var(--navy); line-height:1.35; font-family:'Fraunces',serif; }
-  .dict-sub{ font-size:14px; color:var(--teal); font-style:italic; margin-top:10px; }
-  .dict-hintline{ margin-top:8px; min-height:22px; font-size:13px; }
+  .dict-sub{ font-size:16px; color:var(--teal); font-style:italic; margin-top:10px; }
+  .dict-hintline{ margin-top:10px; min-height:24px; font-size:15px; }
   .linkbtn{
-    background:none; border:none; color:var(--ink-soft); font-size:13px; cursor:pointer;
+    background:none; border:none; color:var(--ink-soft); font-size:15px; cursor:pointer;
     text-decoration:underline; font-family:'Inter'; padding:2px 4px;
   }
   .linkbtn:hover{ color:var(--teal); }
   .hint-shown{ color:var(--orange); font-weight:700; letter-spacing:.08em; }
 
-  .dict-input{
-    width:100%; max-width:420px; margin:20px auto 0; display:block;
-    padding:16px 18px; border-radius:12px; border:2px solid var(--line);
-    font-size:24px; font-family:'Fraunces',serif; text-align:center; letter-spacing:.04em;
+  /* 选择器必须比上面那条 input[type="text"] 更具体，否则字号被它压成 15px
+     —— 属性选择器和类名同级，谁后写谁赢，但 input[type=text] 本来就排在前面，
+     光靠 .dict-input 这一个类是压不住的。 */
+  input[type="text"].dict-input{
+    width:100%; max-width:460px; margin:20px auto 0; display:block;
+    padding:18px 20px; border-radius:12px; border:2px solid var(--line);
+    font-size:28px; font-family:'Fraunces',serif; text-align:center; letter-spacing:.04em;
     background:#FBFCFC; color:var(--ink);
   }
-  .dict-input:focus{ outline:none; border-color:var(--teal); background:#fff; }
-  .dict-input.input-ok{ border-color:#3E8E5B; background:#E7F5EC; color:#2A6B41; }
-  .dict-input.input-bad{ border-color:#B4432D; background:#FBEAE6; color:#B4432D; }
+  input[type="text"].dict-input:focus{ outline:none; border-color:var(--teal); background:#fff; }
+  input[type="text"].dict-input.input-ok{ border-color:#3E8E5B; background:#E7F5EC; color:#2A6B41; }
+  input[type="text"].dict-input.input-bad{ border-color:#B4432D; background:#FBEAE6; color:#B4432D; }
   .dict-actions{ display:flex; gap:12px; justify-content:center; align-items:center; margin-top:18px; flex-wrap:wrap; }
   .dict-result-actions{ display:flex; gap:12px; justify-content:center; margin-top:26px; flex-wrap:wrap; }
 
@@ -426,17 +433,17 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
   .fb{ margin-top:20px; padding:20px; border-radius:14px; text-align:center; }
   .fb-ok{ background:#E7F5EC; border:1px solid #3E8E5B; }
   .fb-bad{ background:#FBEAE6; border:1px solid #B4432D; }
-  .fb-head{ font-size:14px; font-weight:700; margin-bottom:10px; }
+  .fb-head{ font-size:16.5px; font-weight:700; margin-bottom:10px; }
   .fb-ok .fb-head{ color:#2A6B41; }
   .fb-bad .fb-head{ color:#B4432D; }
-  .fb-answer{ font-family:'Fraunces',serif; font-size:34px; font-weight:600; letter-spacing:.02em; }
-  .fb-yours{ font-size:13px; color:var(--ink-soft); margin-top:8px; }
+  .fb-answer{ font-family:'Fraunces',serif; font-size:40px; font-weight:600; letter-spacing:.02em; }
+  .fb-yours{ font-size:15px; color:var(--ink-soft); margin-top:8px; }
   .fb-yours code, .word-row-def code{
     background:rgba(180,67,45,.10); padding:2px 7px; border-radius:6px;
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; color:#B4432D;
   }
-  .fb-meta{ display:flex; gap:12px; justify-content:center; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--ink-soft); margin-top:12px; }
-  .fb-ex{ font-size:14px; font-style:italic; color:var(--ink-soft); margin-top:12px; line-height:1.6; }
+  .fb-meta{ display:flex; gap:12px; justify-content:center; align-items:center; flex-wrap:wrap; font-size:15px; color:var(--ink-soft); margin-top:14px; }
+  .fb-ex{ font-size:16.5px; font-style:italic; color:var(--ink-soft); margin-top:12px; line-height:1.6; }
 
   /* 逐字母对比 */
   .dl{ display:inline-block; padding:0 1px; border-radius:4px; }
@@ -798,7 +805,7 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
   .dict-prompt-sent{ padding:10px 0 4px; }
   .speak-sent{ width:76px; height:76px; font-size:30px; }
   .sent-line{
-    font-size:21px; line-height:1.75; color:var(--ink); margin:18px auto 4px;
+    font-size:23px; line-height:1.8; color:var(--ink); margin:18px auto 4px;
     max-width:560px; text-align:center; font-family:'Fraunces',serif;
   }
   .sent-blank{
@@ -807,7 +814,7 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
     font-weight:700; text-align:center; vertical-align:baseline;
   }
   .fb-sent{
-    font-size:15px; line-height:1.7; color:var(--ink-soft); margin-top:12px;
+    font-size:16.5px; line-height:1.75; color:var(--ink-soft); margin-top:12px;
     max-width:520px; margin-left:auto; margin-right:auto;
   }
   .fb-sent b{ color:var(--navy); background:rgba(46,139,139,.16); padding:1px 5px; border-radius:5px; }
@@ -856,12 +863,13 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
     .user-chip{ gap:7px; flex:none; }
     .flip-stage{ height:290px; }
     .face-front .the-word{ font-size:37px; }
-    .dict-input{ font-size:21px; }
+    input[type="text"].dict-input{ font-size:24px; padding:16px 16px; }
     .dict-cn{ font-size:25px; }
     /* 手机上按得到：补到 44px 见方的点击区 */
     .dict-cn-speak{ padding:12px; }
+    #cOpts .option{ font-size:18px; padding:14px 14px; }
     .big-speak{ width:92px; height:92px; font-size:37px; }
-    .fb-answer{ font-size:28px; }
+    .fb-answer{ font-size:33px; }
     .stat{ min-width:calc(50% - 7px); }
     .session-head{ gap:10px; }
     .teacher-row-stats{ font-size:12px; gap:8px; }
@@ -4408,7 +4416,7 @@ function renderDictRun(){
     <div class="session-head">
       <div>
         <h2 style="margin:0;">🎧 听写</h2>
-        <div style="font-size:12.5px; color:var(--ink-soft);">${esc(d.label)} · ${esc(DICT_MODES[d.mode].label)}</div>
+        <div style="font-size:14px; color:var(--ink-soft); margin-top:3px;">${esc(d.label)} · ${esc(DICT_MODES[d.mode].label)}</div>
       </div>
       <div style="display:flex; gap:8px;">
         ${modeNeedsAudio(d.mode) ? `<button class="btn-ghost" id="scBtn" title="听不到声音？">🔈</button>` : ''}
@@ -4484,7 +4492,7 @@ function paintDictCard(){
         </div>
       `}
 
-      <input type="text" id="dictInput" class="dict-input" placeholder="${(isSent&&blank)?'补出句中缺的词，回车提交':'在这里拼写单词，回车提交'}"
+      <input type="text" id="dictInput" class="dict-input" placeholder=""
              autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div id="dictFeedback"></div>
       <div class="dict-actions">
