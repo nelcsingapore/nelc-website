@@ -393,6 +393,18 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
   .unit-current .unit-cell-n{ color:#8A4E17; }
   .unit-done{ background:#E7F5EC; border-color:#3E8E5B; }
   .unit-sel{ outline:3px solid var(--teal); outline-offset:1px; }
+  .hw-badge{
+    display:inline-block; margin-left:7px; min-width:20px; padding:1px 6px; border-radius:10px;
+    background:var(--orange); color:#fff; font-size:12px; font-weight:700; vertical-align:middle;
+  }
+  .mh-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .mh-done{ font-size:13px; font-weight:700; color:#2A6B41; }
+  .mh-rows{ display:grid; gap:10px; }
+  .mh-row{ display:flex; align-items:baseline; gap:12px; }
+  .mh-n{ font-family:'Fraunces',serif; font-size:30px; font-weight:600; color:var(--navy); min-width:42px; }
+  .mh-lbl{ font-size:15px; color:var(--ink); }
+  .mh-lbl em{ display:block; font-style:normal; font-size:13px; color:var(--ink-soft); margin-top:2px; }
+  .mh-empty{ color:var(--ink-soft); font-size:15px; line-height:1.7; margin:0; }
   .prog-now{ font-size:14px; color:var(--ink-soft); }
   .prog-now b{ color:var(--navy); }
   .field-hint{ font-weight:400; color:var(--ink-soft); font-size:12px; margin-left:8px; }
@@ -2005,6 +2017,50 @@ function markFurthest(p, sid, bi, ui){
   const k = `${sid}:${bi}`;
   if(!Number.isInteger(p.furthest[k]) || p.furthest[k] < ui) p.furthest[k] = ui;
 }
+/* =========================================================
+   艾宾浩斯复习
+   错过的词按「第 2 天 / 第 4 天 / 第 2 周 / 第 4 周 / 第 8 周」排复习，
+   每答对一次往后挪一档，答错就退回第一档重来。
+   连续拼对 REVIEW_GRADUATE 次就毕业，不再排进复习队列。
+
+   注意：毕业线是 2 次，所以多数词走到「第 4 天」那一档就出队了，
+   后面的 2/4/8 周只有反复拼错的词才会走到。要让所有词走完整条曲线，
+   把 REVIEW_GRADUATE 调大即可。
+   ========================================================= */
+const REVIEW_STEPS = [1, 3, 13, 27, 55];   // 距今天几天：第2天、第4天、第2周、第4周、第8周
+const REVIEW_GRADUATE = 2;
+
+function daysAheadStr(n){
+  const d = new Date(); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+/* 一次拼写判完之后，更新这个词的复习档位 */
+function gradeReview(e, correct){
+  if(correct){
+    e.rStreak = (e.rStreak || 0) + 1;
+    if(e.rStreak >= REVIEW_GRADUATE){
+      e.rStage = REVIEW_STEPS.length;      // 毕业
+      e.rNext = '';
+      return;
+    }
+    e.rStage = Math.min((e.rStage || 0) + 1, REVIEW_STEPS.length - 1);
+  }else{
+    e.rStreak = 0;
+    e.rStage = 0;                          // 错一次就从头来
+  }
+  e.rNext = daysAheadStr(REVIEW_STEPS[Math.min(e.rStage, REVIEW_STEPS.length - 1)]);
+}
+
+/* 今天（含之前漏掉的）该复习的词，早该复习的排前面 */
+function reviewDue(p, today){
+  today = today || todayStr();
+  return Object.entries(p.wordLog || {})
+    .filter(([,e])=>e && e.rNext && e.rNext <= today)
+    .sort((a,b)=>String(a[1].rNext).localeCompare(String(b[1].rNext)))
+    .map(([w,e])=>findWord(w) || { w, ipa:e.ipa, pos:e.pos, cn:e.cn, def:e.def, ex:e.ex, sid:e.sid });
+}
+
 function blankEntry(w, today){
   return {
     sid: w.sid || null, pos: w.pos || '', cn: w.cn || '', ipa: w.ipa || '',
@@ -2012,7 +2068,8 @@ function blankEntry(w, today){
     timesSeen: 0, timesCorrect: 0, timesWrong: 0,
     dSeen: 0, dOk: 0, dBad: 0, lastBad: '',
     cSeen: 0, cOk: 0, cBad: 0,
-    selfRating: null, firstLearned: today, lastReviewed: today
+    selfRating: null, firstLearned: today, lastReviewed: today,
+    rStage: 0, rStreak: 0, rNext: ''     // 复习档位 / 连续拼对次数 / 下次该复习的日期
   };
 }
 // 老版本档案（tier: 1/2/3）平滑升级到新结构
@@ -2041,6 +2098,12 @@ function migrateProfile(p){
     ['timesSeen','timesCorrect','timesWrong','dSeen','dOk','dBad','cSeen','cOk','cBad']
       .forEach(f=>{ if(typeof e[f] !== 'number') e[f] = 0; });
     if(e.lastBad == null) e.lastBad = '';
+    // 复习字段是后加的：老档案里拼错过的词，先一律排到今天复习
+    if(typeof e.rStage !== 'number') e.rStage = 0;
+    if(typeof e.rStreak !== 'number') e.rStreak = 0;
+    if(typeof e.rNext !== 'string'){
+      e.rNext = (e.dBad > 0 && e.dBad >= e.dOk) ? todayStr() : '';
+    }
   });
   p.schema = SCHEMA;
   return p;
@@ -2941,7 +3004,7 @@ function toast(msg){
    渲染入口
    ========================================================= */
 const STUDENT_SCREENS = ['welcome','levelPick','vtLevel','vocabTest','vocabTestResult','adaptive','placementResult','dashboard',
-                         'session','quiz','complete','notebook','dictSetup','dictRun','dictResult','importBook','gramHome','gramRun','gramResult'];
+                         'session','quiz','complete','notebook','dictSetup','dictRun','dictResult','importBook','gramHome','gramRun','gramResult','myHw'];
 function render(){
   const app = document.getElementById('app');
   app.innerHTML = '';
@@ -2967,6 +3030,7 @@ function render(){
     case 'auth':           el = renderAuth(); break;
     case 'welcome':        el = renderWelcome(); break;
     case 'levelPick':      el = renderLevelPick(); break;
+    case 'myHw':           el = renderMyHw(); break;
     case 'vtLevel':        el = renderVtLevel(); break;
     case 'vocabTest':      el = renderVocabTest(); break;
     case 'vocabTestResult':el = renderVocabTestResult(); break;
@@ -3738,6 +3802,7 @@ function renderDashboard(){
   const finishedBook = p.unitIndex >= totalUnits;
   // 进度条看「最远到过哪」，当前单元看 unitIndex —— 回头复习时两者会不一样
   const reached = Math.max(furthestOf(p, p.sid, p.bookIndex), p.unitIndex);
+  const dueToday = reviewDue(p).length;
   const unit = finishedBook ? null : book.units[p.unitIndex];
   const doneToday = p.lastCompletedDate === todayStr();
   const st = statsOf(p);
@@ -3800,7 +3865,7 @@ function renderDashboard(){
           <button class="btn btn-primary" id="dictBtn">🎧 听写练习</button>
           <button class="btn btn-outline" id="pickBtn">📈 我的学习进度</button>
           <button class="btn btn-outline" id="notebookBtn">📖 我的单词本</button>
-          <button class="btn btn-outline" id="hwCodeBtn">📋 我有作业码</button>
+          <button class="btn btn-outline" id="hwCodeBtn">📋 我的作业${dueToday ? `<span class="hw-badge">${dueToday}</span>` : ''}</button>
         </div>
       </div>
 
@@ -3855,7 +3920,7 @@ function renderDashboard(){
   };
   wrap.querySelector('#pickBtn').onclick = ()=>{ state.pickerOpen = true; openUnitPicker(); };
   wrap.querySelector('#notebookBtn').onclick = ()=>{ state.screen = 'notebook'; render(); };
-  wrap.querySelector('#hwCodeBtn').onclick = promptHomeworkCode;
+  wrap.querySelector('#hwCodeBtn').onclick = ()=>{ state.screen = 'myHw'; render(); };
   wrap.querySelector('#retestBtn').onclick = ()=>startVocabTest();
   const tf = wrap.querySelector('#tipFootBtn');
   if(tf) tf.onclick = openTipSheet;
@@ -4232,8 +4297,34 @@ function blankExample(w){
 }
 function sentEligible(w){ return !!blankExample(w); }
 
+/* 今天该听写什么：先把到期的复习词排进去，再用当前单元没学过的新词补满。
+   复习优先 —— 新词明天还能学，过期的复习词再拖就真忘了。 */
+const DAILY_CAP = 20;
+function dailyDictPlan(p){
+  const due = reviewDue(p);
+  let fresh = [];
+  if(p.sid){
+    const book = getSeries(p.sid).books[p.bookIndex];
+    if(book){
+      const ui = Math.min(p.unitIndex, book.units.length - 1);
+      const seen = p.wordLog || {};
+      fresh = unitWords(p.sid, p.bookIndex, ui).filter(w=>!seen[w.w]);
+    }
+  }
+  const words = due.concat(fresh).slice(0, DAILY_CAP);
+  return { due, fresh, words, unitLabel: p.sid ? unitLabelOf(p) : '' };
+}
+function unitLabelOf(p){
+  const s = getSeries(p.sid), book = s && s.books[p.bookIndex];
+  if(!book) return '';
+  const u = book.units[Math.min(p.unitIndex, book.units.length - 1)];
+  return `${book.label} · ${u ? u.t : ''}`;
+}
+
 function dictScopeWords(cfg){
   const p = state.profile;
+  if(cfg.scope === 'daily') return dailyDictPlan(p).words;
+  if(cfg.scope === 'review') return reviewDue(p);
   if(cfg.scope === 'tricky'){
     return statsOf(p).tricky.map(e=>findWord(e.w) || { w:e.w, ipa:e.ipa, pos:e.pos, cn:e.cn, def:e.def, ex:e.ex, sid:e.sid });
   }
@@ -4265,6 +4356,7 @@ function renderDictSetup(){
     <div class="card">
       <label class="field-label">练什么</label>
       <div class="chip-row">
+        <button class="chip ${cfg.scope==='daily'?'chip-on':''}" data-scope="daily">今日作业 (${dailyDictPlan(p).words.length})</button>
         <button class="chip ${cfg.scope==='unit'||cfg.scope==='current'?'chip-on':''}" data-scope="unit">指定单元</button>
         <button class="chip ${cfg.scope==='book'?'chip-on':''}" data-scope="book">整册</button>
         <button class="chip ${cfg.scope==='tricky'?'chip-on':''}" data-scope="tricky">我的易错词 (${st.tricky.length})</button>
@@ -4335,7 +4427,11 @@ function renderDictSetup(){
     </div>`;
 
   const upd = fn=>{ fn(); render(); };
-  wrap.querySelectorAll('[data-scope]').forEach(b=>b.onclick = ()=>upd(()=>{ cfg.scope = b.dataset.scope; }));
+  // 换了范围就不再算「今日作业」，免得随手练一轮也被记成今天的作业做完了
+  wrap.querySelectorAll('[data-scope]').forEach(b=>b.onclick = ()=>upd(()=>{
+    cfg.scope = b.dataset.scope;
+    cfg.auto = cfg.scope === 'daily';
+  }));
   wrap.querySelectorAll('[data-sid]').forEach(b=>b.onclick = ()=>upd(()=>{ cfg.sid = b.dataset.sid; cfg.bi = 0; cfg.ui = 0; }));
   wrap.querySelectorAll('[data-bi]').forEach(b=>b.onclick = ()=>upd(()=>{ cfg.bi = +b.dataset.bi; cfg.ui = 0; }));
   wrap.querySelectorAll('[data-ui]').forEach(b=>b.onclick = ()=>upd(()=>{ cfg.ui = +b.dataset.ui; }));
@@ -4403,7 +4499,7 @@ function startDictation(words, mode, label, celesteRun){
       return { ...w, qmode,
                options: modeKind(qmode) === 'choice' ? buildChoiceOptions(w, pool) : null };
     }),
-    idx: 0, mode, label, celesteRun,
+    idx: 0, mode, label, celesteRun, auto: !!(state.dictCfg && state.dictCfg.auto),
     results: [],
     startedAt: Date.now(),
     hintUsed: false, autoTimer: null
@@ -4773,6 +4869,7 @@ async function finishDictation(){
       e.dSeen += 1;
       if(r.correct) e.dOk += 1;
       else { e.dBad += 1; e.lastBad = r.input || '(空)'; }
+      gradeReview(e, !!r.correct);        // 拼写才排复习，选择题不算
     }
     e.lastReviewed = today;
     if(!e.cn) e.cn = r.cn || '';
@@ -4783,7 +4880,7 @@ async function finishDictation(){
 
   const correct = d.results.filter(r=>r.correct).length;
   const entry = {
-    date: today, mode: d.mode, label: d.label,
+    date: today, mode: d.mode, label: d.label, auto: !!d.auto,
     total: d.results.length, correct,
     secs: Math.round((Date.now() - d.startedAt)/1000),
     wrong: d.results.filter(r=>!r.correct).map(r=>({ w:r.w, got:r.input }))
@@ -7344,6 +7441,60 @@ async function openHomework(code, opts){
     if(!quiet) toast('读取作业失败：' + friendlyDbError(err));
     return false;
   }
+}
+
+/* 「我的作业」：今天该做的听写自动摆在这儿，不用等老师发码。
+   老师布置的作业仍然走作业码那条路，排在下面。 */
+function renderMyHw(){
+  const p = state.profile;
+  const plan = dailyDictPlan(p);
+  const doneToday = (p.dictHistory || []).some(h=>h.date === todayStr() && h.auto);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="session-head">
+      <div>
+        <h2 style="margin:0;">📋 我的作业</h2>
+        <div style="font-size:14px; color:var(--ink-soft); margin-top:3px;">每天自动按你的进度排，错过的词会按遗忘曲线再找上来</div>
+      </div>
+      <button class="btn-ghost" id="mhBack">← 返回主页</button>
+    </div>
+
+    <div class="card">
+      <div class="mh-head">
+        <h3 style="margin:0;">今日听写</h3>
+        ${doneToday ? '<span class="mh-done">✓ 今天已完成</span>' : ''}
+      </div>
+      ${plan.words.length ? `
+        <div class="mh-rows">
+          <div class="mh-row">
+            <span class="mh-n" style="color:var(--orange)">${plan.due.length}</span>
+            <span class="mh-lbl">个到期复习词${plan.due.length ? `<em>${plan.due.slice(0,6).map(w=>esc(w.w)).join('、')}${plan.due.length>6?'…':''}</em>` : ''}</span>
+          </div>
+          <div class="mh-row">
+            <span class="mh-n">${Math.max(0, plan.words.length - plan.due.length)}</span>
+            <span class="mh-lbl">个新词${plan.unitLabel ? `<em>${esc(plan.unitLabel)}</em>` : ''}</span>
+          </div>
+        </div>
+        <button class="btn ${doneToday?'btn-outline':'btn-orange'} btn-block" id="mhStart" style="margin-top:16px;">
+          ${doneToday ? '再做一遍' : `开始今日听写（${plan.words.length} 词）→`}
+        </button>`
+      : `<p class="mh-empty">今天没有要复习的词，当前单元也学完了。<br>想多练的话，去主页点「🎧 听写练习」自己挑范围。</p>`}
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <h3 style="margin:0 0 6px;">老师布置的作业</h3>
+      <p style="color:var(--ink-soft); font-size:14px; margin:0 0 14px;">老师发了链接就直接点链接；只给了作业码的话，在这儿输入。</p>
+      <button class="btn btn-outline" id="mhCode">输入作业码</button>
+    </div>`;
+
+  wrap.querySelector('#mhBack').onclick = ()=>{ state.screen = 'dashboard'; render(); };
+  wrap.querySelector('#mhCode').onclick = promptHomeworkCode;
+  const st = wrap.querySelector('#mhStart');
+  if(st) st.onclick = ()=>{
+    state.dictCfg = { ...state.dictCfg, scope:'daily', auto:true };
+    state.screen = 'dictSetup'; render();
+  };
+  return wrap;
 }
 
 function promptHomeworkCode(){
