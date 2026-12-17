@@ -7,9 +7,10 @@
 <script>
 const practiceStudentId = new URLSearchParams(location.search).get('practice');
 const PRACTICE_STUDENTS = new Map([
-  ['celeste', { name:'Celeste', saveKey:'nelc_celeste_path_v1' }],
-  ['pengyu', { name:'Pengyu', saveKey:'nelc_pengyu_path_v1' }],
-  ['jessie', { name:'Jesse', saveKey:'nelc_jessie_path_v1' }]
+  ['celeste', { name:'Celeste', saveKey:'nelc_celeste_path_v1', profileKey:'nelc_celeste_profile_v1' }],
+  ['pengyu', { name:'Pengyu', saveKey:'nelc_pengyu_path_v1', profileKey:'nelc_pengyu_profile_v1' }],
+  ['jessie', { name:'Jesse', saveKey:'nelc_jessie_path_v1', profileKey:'nelc_jessie_profile_v1' }],
+  ['linhan', { name:'Linhan', saveKey:'nelc_linhan_path_v1', profileKey:'nelc_linhan_profile_v1' }]
 ]);
 const PRACTICE_STUDENT = PRACTICE_STUDENTS.get(practiceStudentId);
 if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2562,7 +2563,12 @@ function clearOffline(uid){ try{ localStorage.removeItem(OFFLINE_KEY(uid)); }cat
 
 let dbDownWarned = false;
 async function saveProfile(p){
-  if(PRACTICE_STUDENT) return;
+  /* 免登录学生没有账号，但记录不能每次刷新就清零 ——
+     不然错词永远排不进复习队列。存在这台设备上。 */
+  if(PRACTICE_STUDENT){
+    try{ localStorage.setItem(PRACTICE_STUDENT.profileKey, JSON.stringify(p)); }catch(e){}
+    return;
+  }
   if(p.isGuest){
     // 访客不碰云端，写 localStorage；无痕模式下会失败，提醒一次就够了
     if(!saveGuestProfile(p) && !guestStorageWarned){
@@ -2799,6 +2805,9 @@ async function enterAppWithProfile(p){
   }
   // 手里还捏着一份作业（比如刚才是为了交作业才去登录的），先把作业做完
   if(state.hw){ state.screen = 'hwIntro'; return; }
+  /* nelc.sg/vocab/#my 是那条永远不变的作业链接：登录之后直接落到「我的作业」。
+     老师发一次就够了，不用每次布置都重新生成链接。 */
+  if(prof.sid && location.hash === '#my'){ state.screen = 'myHw'; return; }
   state.screen = prof.sid ? 'dashboard' : 'welcome';
 }
 
@@ -9097,12 +9106,19 @@ function renderCelesteShop(){
    ========================================================= */
 (function boot(){
   if(PRACTICE_STUDENT){
-    state.profile = { ...newGuestProfile(), username: PRACTICE_STUDENT.name, sid: 's1' };
+    /* 这台设备上存过的记录先读回来，没有才新建 */
+    let saved = null;
+    try{ saved = JSON.parse(localStorage.getItem(PRACTICE_STUDENT.profileKey) || 'null'); }catch(e){ saved = null; }
+    state.profile = saved && saved.wordLog
+      ? migrateProfile({ ...newGuestProfile(), ...saved, username: PRACTICE_STUDENT.name })
+      : { ...newGuestProfile(), username: PRACTICE_STUDENT.name, sid: 's1' };
+    if(!state.profile.sid) state.profile.sid = 's1';
     celeste = readCelestePath();
     routeBossHistory = Array.isArray(celeste.bossHistory) ? celeste.bossHistory.filter(attempt=>
       typeof attempt?.key==='string' && Number.isInteger(attempt.score) &&
       attempt.score>=0 && attempt.score<=ROUTE_BOSS_QUESTIONS).slice(-ROUTE_BOSS_HISTORY_SIZE) : [];
-    state.screen = 'celestePath';
+    /* /vip/<名字> 带 #my 进来的，直接落到「我的作业」，不进闯关路线 */
+    state.screen = (location.hash === '#my') ? 'myHw' : 'celestePath';
     render();
     return;
   }
