@@ -392,6 +392,17 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
   .unit-current{ border-color:var(--orange); background:var(--orange-light); }
   .unit-current .unit-cell-n{ color:#8A4E17; }
   .unit-done{ background:#E7F5EC; border-color:#3E8E5B; }
+  .unit-sel{ outline:3px solid var(--teal); outline-offset:1px; }
+  .prog-now{ font-size:14px; color:var(--ink-soft); }
+  .prog-now b{ color:var(--navy); }
+  .field-hint{ font-weight:400; color:var(--ink-soft); font-size:12px; margin-left:8px; }
+  .prog-pick{
+    margin-top:16px; padding:14px; border-radius:12px;
+    background:var(--teal-light); border:1px solid var(--teal);
+  }
+  .prog-pick-name{ font-size:14px; color:var(--ink); margin-bottom:10px; }
+  .prog-pick-btns{ display:flex; gap:10px; flex-wrap:wrap; }
+  .prog-pick-btns .btn{ flex:1; min-width:150px; }
 
   /* ---------- 听写设置 ---------- */
   .setup-foot{
@@ -1970,6 +1981,10 @@ function newProfile(username, uid){
     // 付费相关字段先占位，当前全部功能免费，没有任何地方拿它做限制
     plan: 'free', planUntil: null,
     sid: null, bookIndex: 0, unitIndex: 0,
+    /* unitIndex 是「现在在学哪一单元」，可以往回跳去复习；
+       furthest 记「这一册最远学到过哪」，键是 sid:bi。
+       两个分开，往回复习才不会把已完成的单元变回未完成。 */
+    furthest: {},
     placedAt: null, cefrEstimate: null, placementDetail: null,
     vocabSize: null, vocabTests: [],
     streak: 0, lastCompletedDate: null,
@@ -1978,6 +1993,17 @@ function newProfile(username, uid){
     history: [],
     prefs: { accent:'us', rate:0.9, autoPlay:true, showPos:true }
   };
+}
+/* 这一册最远学到过第几单元 */
+function furthestOf(p, sid, bi){
+  const v = p.furthest && p.furthest[`${sid}:${bi}`];
+  return Number.isInteger(v) && v >= 0 ? v : 0;
+}
+/* 只往前记，不往后退 —— 回头复习旧单元不该抹掉已完成的记录 */
+function markFurthest(p, sid, bi, ui){
+  if(!p.furthest) p.furthest = {};
+  const k = `${sid}:${bi}`;
+  if(!Number.isInteger(p.furthest[k]) || p.furthest[k] < ui) p.furthest[k] = ui;
 }
 function blankEntry(w, today){
   return {
@@ -2007,6 +2033,9 @@ function migrateProfile(p){
     if(p.unitIndex == null || p.unitIndex < 0) p.unitIndex = 0;
     if(p.unitIndex > maxU) p.unitIndex = maxU;
   }
+  // 老档案没有 furthest：把当前进度当成「最远到过这里」
+  if(!p.furthest || typeof p.furthest !== 'object') p.furthest = {};
+  if(p.sid) markFurthest(p, p.sid, p.bookIndex, p.unitIndex);
   Object.keys(p.wordLog).forEach(k=>{
     const e = p.wordLog[k];
     ['timesSeen','timesCorrect','timesWrong','dSeen','dOk','dBad','cSeen','cOk','cBad']
@@ -3604,6 +3633,7 @@ async function placeAtBook(sid, bi, note, source){
   p.sid = sid;
   p.bookIndex = Math.min(bi, ser.books.length - 1);
   p.unitIndex = 0;
+  markFurthest(p, p.sid, p.bookIndex, 0);
   p.placedAt = todayStr();
   p.placementDetail = `${ser.short} · ${ser.books[p.bookIndex].label}`;
   if(note) p.placementNote = note;
@@ -3706,6 +3736,8 @@ function renderDashboard(){
   const book = s.books[p.bookIndex];
   const totalUnits = book.units.length;
   const finishedBook = p.unitIndex >= totalUnits;
+  // 进度条看「最远到过哪」，当前单元看 unitIndex —— 回头复习时两者会不一样
+  const reached = Math.max(furthestOf(p, p.sid, p.bookIndex), p.unitIndex);
   const unit = finishedBook ? null : book.units[p.unitIndex];
   const doneToday = p.lastCompletedDate === todayStr();
   const st = statsOf(p);
@@ -3759,14 +3791,14 @@ function renderDashboard(){
         <p style="color:var(--ink-soft); font-size:14px; margin-top:0;">
           ${finishedBook ? '可以切换到下一册，或回头复习易错词。' : `本单元 ${unit.w.length} 个单词，每个词都带音标和发音。`}
         </p>
-        <div class="unit-progress-track"><div class="unit-progress-fill" style="width:${pct(p.unitIndex,totalUnits)}%"></div></div>
-        <div style="font-size:12px; color:var(--ink-soft); margin-bottom:20px;">单元进度 ${Math.min(p.unitIndex,totalUnits)} / ${totalUnits}</div>
+        <div class="unit-progress-track"><div class="unit-progress-fill" style="width:${pct(reached,totalUnits)}%"></div></div>
+        <div style="font-size:12px; color:var(--ink-soft); margin-bottom:20px;">单元进度 ${Math.min(reached,totalUnits)} / ${totalUnits}${
+          p.unitIndex < reached ? ` · 正在复习第 ${p.unitIndex+1} 单元` : ''}</div>
 
         <div class="action-grid">
           ${finishedBook ? '' : `<button class="btn ${doneToday?'btn-outline':'btn-orange'}" id="startBtn">${doneToday?'✓ 今日已完成 · 再学一遍':'开始今日学习 →'}</button>`}
           <button class="btn btn-primary" id="dictBtn">🎧 听写练习</button>
-          <button class="btn btn-outline" id="pickBtn">📑 选择单元 / 换词书</button>
-          <button class="btn btn-outline" id="levelBtn">🎚️ 调整我的起点等级</button>
+          <button class="btn btn-outline" id="pickBtn">📈 我的学习进度</button>
           <button class="btn btn-outline" id="notebookBtn">📖 我的单词本</button>
           <button class="btn btn-outline" id="hwCodeBtn">📋 我有作业码</button>
         </div>
@@ -3822,7 +3854,6 @@ function renderDashboard(){
     state.screen = 'dictSetup'; render();
   };
   wrap.querySelector('#pickBtn').onclick = ()=>{ state.pickerOpen = true; openUnitPicker(); };
-  wrap.querySelector('#levelBtn').onclick = ()=>{ state.screen = 'levelPick'; render(); };
   wrap.querySelector('#notebookBtn').onclick = ()=>{ state.screen = 'notebook'; render(); };
   wrap.querySelector('#hwCodeBtn').onclick = promptHomeworkCode;
   wrap.querySelector('#retestBtn').onclick = ()=>startVocabTest();
@@ -3866,18 +3897,27 @@ function renderDashboard(){
 function openUnitPicker(){
   const p = state.profile;
   let sid = p.sid, bi = p.bookIndex;
+  /* 选中的单元。原来点一下单元格就直接开课，而且「设为当前进度」写死 unitIndex = 0
+     —— 等于学生根本没法说「我在第 7 单元」，换本书进度就归零。
+     现在改成先选中，再由学生决定是开始学还是只记下位置。 */
+  let selUi = null;
 
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   const paint = ()=>{
     const s = getSeries(sid);
+    const sameBook = sid === p.sid && bi === p.bookIndex;
+    const reached = furthestOf(p, sid, bi);
+    const units = (s.books[bi] || { units: [] }).units;
+    const selName = selUi != null && units[selUi] ? `第 ${selUi+1} 单元 · ${units[selUi].t}` : '';
     overlay.innerHTML = `
       <div class="sheet">
         <div class="sheet-head">
-          <h3 style="margin:0;">选择学习内容</h3>
+          <h3 style="margin:0;">我的学习进度</h3>
           <button class="btn-ghost" id="closeSheet">关闭</button>
         </div>
-        <label class="field-label">词书系列</label>
+        <div class="prog-now">现在：<b>${esc(getSeries(p.sid).short)} · ${esc(getSeries(p.sid).books[p.bookIndex].label)} · 第 ${p.unitIndex+1} 单元</b></div>
+        <label class="field-label" style="margin-top:14px;">词书系列</label>
         <div class="chip-row">
           ${allSeries().map(x=>`<button class="chip ${x.id===sid?'chip-on':''}" data-sid="${esc(x.id)}">${esc(x.icon||'📗')} ${esc(x.short)}</button>`).join('')}
         </div>
@@ -3885,38 +3925,55 @@ function openUnitPicker(){
         <div class="chip-row">
           ${s.books.map((b,i)=>`<button class="chip ${i===bi?'chip-on':''}" data-bi="${i}">${esc(b.label)}</button>`).join('')}
         </div>
-        <label class="field-label" style="margin-top:16px;">单元（点击开始学习）</label>
+        <label class="field-label" style="margin-top:16px;">单元<span class="field-hint">点一个单元，再决定是开始学还是只记下位置</span></label>
         <div class="unit-grid">
-          ${(s.books[bi]||{units:[]}).units.map((u,ui)=>{
-            const current = sid===p.sid && bi===p.bookIndex && ui===p.unitIndex;
-            const done = sid===p.sid && bi===p.bookIndex && ui < p.unitIndex;
-            return `<button class="unit-cell ${current?'unit-current':''} ${done?'unit-done':''}" data-ui="${ui}" title="${esc(u.t)}">
+          ${units.map((u,ui)=>{
+            const current = sameBook && ui === p.unitIndex;
+            const done = sameBook && ui < reached;
+            return `<button class="unit-cell ${current?'unit-current':''} ${done?'unit-done':''} ${ui===selUi?'unit-sel':''}" data-ui="${ui}" title="${esc(u.t)}">
               <span class="unit-cell-n">${ui+1}</span>
               <span class="unit-cell-t">${esc(u.t)}</span>
             </button>`;
           }).join('')}
         </div>
+        ${selUi != null ? `
+          <div class="prog-pick">
+            <div class="prog-pick-name">已选：<b>${esc(selName)}</b></div>
+            <div class="prog-pick-btns">
+              <button class="btn btn-orange" id="goStudy">从这里开始学 →</button>
+              <button class="btn btn-outline" id="setHere">只设为当前进度</button>
+            </div>
+          </div>` : ''}
         <div class="sheet-foot">
-          <button class="btn btn-outline btn-block" id="setCurrent">把这一册设为我的当前进度</button>
+          <button class="btn-ghost btn-block" id="toLevel">🎚️ 按英语水平重设起点</button>
         </div>
       </div>`;
 
     overlay.querySelector('#closeSheet').onclick = close;
-    overlay.querySelectorAll('[data-sid]').forEach(b=>b.onclick = ()=>{ sid = b.dataset.sid; bi = 0; paint(); });
-    overlay.querySelectorAll('[data-bi]').forEach(b=>b.onclick = ()=>{ bi = +b.dataset.bi; paint(); });
-    overlay.querySelectorAll('[data-ui]').forEach(b=>b.onclick = ()=>{
-      const ui = +b.dataset.ui;
-      const s2 = getSeries(sid);
-      close();
-      startStudySession(unitWords(sid, bi, ui), `${s2.books[bi].label} · ${s2.books[bi].units[ui].t}`,
-                        sid === p.sid && bi === p.bookIndex && ui === p.unitIndex);
-    });
-    overlay.querySelector('#setCurrent').onclick = async ()=>{
-      p.sid = sid; p.bookIndex = bi; p.unitIndex = 0;
+    overlay.querySelectorAll('[data-sid]').forEach(b=>b.onclick = ()=>{ sid = b.dataset.sid; bi = 0; selUi = null; paint(); });
+    overlay.querySelectorAll('[data-bi]').forEach(b=>b.onclick = ()=>{ bi = +b.dataset.bi; selUi = null; paint(); });
+    overlay.querySelectorAll('[data-ui]').forEach(b=>b.onclick = ()=>{ selUi = +b.dataset.ui; paint(); });
+
+    // 不管开不开课，位置都先记下来 —— 这就是「选择学习进度并且保持」
+    const moveTo = async ui=>{
+      p.sid = sid; p.bookIndex = bi; p.unitIndex = ui;
+      markFurthest(p, sid, bi, ui);
       p.placementDetail = `${getSeries(sid).short} · ${getSeries(sid).books[bi].label}`;
       await saveProfile(p);
-      close(); toast('已切换当前词书'); render();
     };
+    const go = overlay.querySelector('#goStudy');
+    if(go) go.onclick = async ()=>{
+      const ui = selUi, s2 = getSeries(sid);
+      await moveTo(ui);
+      close();
+      startStudySession(unitWords(sid, bi, ui), `${s2.books[bi].label} · ${s2.books[bi].units[ui].t}`, true);
+    };
+    const sh = overlay.querySelector('#setHere');
+    if(sh) sh.onclick = async ()=>{
+      await moveTo(selUi);
+      close(); toast(`当前进度已设为第 ${selUi+1} 单元`); render();
+    };
+    overlay.querySelector('#toLevel').onclick = ()=>{ close(); state.screen = 'levelPick'; render(); };
   };
   const close = ()=>{ state.pickerOpen = false; overlay.remove(); };
   overlay.onclick = e=>{ if(e.target === overlay) close(); };
@@ -4084,6 +4141,7 @@ async function finishSession(){
     if(p.unitIndex < book.units.length - 1) p.unitIndex++;
     else if(p.bookIndex < getSeries(p.sid).books.length - 1){ p.bookIndex++; p.unitIndex = 0; }
     else p.unitIndex = book.units.length;
+    markFurthest(p, p.sid, p.bookIndex, p.unitIndex);
   }
 
   p.history.push({ date: today, sid: p.sid, quizScore: state.quizScore, total: state.sessionWords.length });
