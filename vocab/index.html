@@ -394,6 +394,17 @@ if(!PRACTICE_STUDENT) document.write(`<link rel="preconnect" href="https://fonts
   .unit-current .unit-cell-n{ color:#8A4E17; }
   .unit-done{ background:#E7F5EC; border-color:#3E8E5B; }
   .unit-sel{ outline:3px solid var(--teal); outline-offset:1px; }
+  .btn-game{
+    background:linear-gradient(135deg,#16664f,#2E8B8B); color:#fff; border:none;
+  }
+  .game-toggle{
+    border:1.5px solid var(--line); background:#FBFCFC; color:var(--ink-soft);
+    border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:700;
+    cursor:pointer; white-space:nowrap; font-family:'Inter'; transition:.12s;
+  }
+  .game-toggle:hover{ border-color:var(--teal); }
+  .game-toggle.game-on{ border-color:#16664f; background:#E7F5EC; color:#16664f; }
+  .game-toggle:disabled{ opacity:.4; cursor:default; }
   .hw-badge{
     display:inline-block; margin-left:7px; min-width:20px; padding:1px 6px; border-radius:10px;
     background:var(--orange); color:#fff; font-size:12px; font-weight:700; vertical-align:middle;
@@ -2803,6 +2814,7 @@ async function enterAppWithProfile(p){
     state.screen = 'teacherList';
     return;
   }
+  await loadMyFeatures(prof);
   // 手里还捏着一份作业（比如刚才是为了交作业才去登录的），先把作业做完
   if(state.hw){ state.screen = 'hwIntro'; return; }
   /* nelc.sg/vocab/#my 是那条永远不变的作业链接：登录之后直接落到「我的作业」。
@@ -3017,8 +3029,9 @@ const STUDENT_SCREENS = ['welcome','levelPick','vtLevel','vocabTest','vocabTestR
 function render(){
   const app = document.getElementById('app');
   app.innerHTML = '';
-  if(PRACTICE_STUDENT && celeste) app.dataset.celesteSkin = celeste.skin;
-  if(PRACTICE_STUDENT){
+  if(celeste) app.dataset.celesteSkin = celeste.skin;
+  else delete app.dataset.celesteSkin;    // 离开闯关界面要把皮肤摘掉
+  if(celeste){
     const showBackdrop = state.screen === 'celestePath';
     document.body.classList.toggle('celeste-route-background', showBackdrop);
     if(showBackdrop){
@@ -3875,6 +3888,7 @@ function renderDashboard(){
           <button class="btn btn-outline" id="pickBtn">📈 我的学习进度</button>
           <button class="btn btn-outline" id="notebookBtn">📖 我的单词本</button>
           <button class="btn btn-outline" id="hwCodeBtn">📋 我的作业${dueToday ? `<span class="hw-badge">${dueToday}</span>` : ''}</button>
+          ${p.gameOn ? '<button class="btn btn-game" id="gameBtn">🗺️ 闯关游戏</button>' : ''}
         </div>
       </div>
 
@@ -3924,12 +3938,14 @@ function renderDashboard(){
     startStudySession(unitWords(p.sid, p.bookIndex, p.unitIndex), `${book.label} · ${unit.t}`, true);
   };
   wrap.querySelector('#dictBtn').onclick = ()=>{
-    state.dictCfg = { ...state.dictCfg, scope:'current', sid:p.sid, bi:p.bookIndex, ui:Math.min(p.unitIndex, totalUnits-1) };
+    state.dictCfg = { ...state.dictCfg, scope:'current', sid:p.sid, bi:p.bookIndex, ui:Math.min(p.unitIndex, totalUnits-1), fromCeleste:false };
     state.screen = 'dictSetup'; render();
   };
   wrap.querySelector('#pickBtn').onclick = ()=>{ state.pickerOpen = true; openUnitPicker(); };
   wrap.querySelector('#notebookBtn').onclick = ()=>{ state.screen = 'notebook'; render(); };
   wrap.querySelector('#hwCodeBtn').onclick = ()=>{ state.screen = 'myHw'; render(); };
+  const gb = wrap.querySelector('#gameBtn');
+  if(gb) gb.onclick = ()=>enterCeleste();
   wrap.querySelector('#retestBtn').onclick = ()=>startVocabTest();
   const tf = wrap.querySelector('#tipFootBtn');
   if(tf) tf.onclick = openTipSheet;
@@ -4359,7 +4375,7 @@ function renderDictSetup(){
   wrap.innerHTML = `
     <div class="session-head">
       <h2 style="margin:0;">🎧 听写练习</h2>
-      <button class="btn-ghost" id="backBtn">← ${PRACTICE_STUDENT ? '返回路线' : '返回主页'}</button>
+      <button class="btn-ghost" id="backBtn">← ${state.dictCfg.fromCeleste ? '返回路线' : '返回主页'}</button>
     </div>
 
     <div class="card">
@@ -4460,7 +4476,7 @@ function renderDictSetup(){
     setTimeout(()=>{ if(TTS.okCount === before) toast('没听到？点右边的「声音自检」看看卡在哪。'); }, 1800);
   };
   wrap.querySelector('#soundCheck').onclick = openSoundCheck;
-  wrap.querySelector('#backBtn').onclick = ()=>{ state.screen = PRACTICE_STUDENT ? 'celestePath' : 'dashboard'; render(); };
+  wrap.querySelector('#backBtn').onclick = ()=>{ state.screen = state.dictCfg.fromCeleste ? 'celestePath' : 'dashboard'; render(); };
   wrap.querySelector('#goBtn').onclick = ()=>{
     const label = cfg.scope === 'tricky' ? '我的易错词'
                 : cfg.scope === 'learned' ? '全部学过的词'
@@ -4523,7 +4539,7 @@ function renderRouteBoss(duel, stage){
   return `<section class="route-boss-arena" aria-label="Boss 对决">
     <div class="route-boss-meters">
       <div>
-        <div class="route-boss-line"><strong>${esc(PRACTICE_STUDENT.name)}</strong>
+        <div class="route-boss-line"><strong>${esc(playerName())}</strong>
           <span id="routePlayerHp">生命 ${duel.playerHp} / ${duel.playerHp}</span></div>
         <progress class="route-boss-health" data-player id="routePlayerHealth" aria-label="玩家生命值" max="${duel.playerHp}" value="${duel.playerHp}"></progress>
       </div>
@@ -4979,7 +4995,7 @@ function renderDictResult(){
       <div class="dict-result-actions">
         ${wrongs.length ? `<button class="btn btn-orange" id="retryWrong">只练这 ${wrongs.length} 个错词</button>` : ''}
         <button class="btn btn-outline" id="again">${r.celesteRun ? '返回本关' : r.hw ? '重做这份作业' : '再来一组'}</button>
-        <button class="btn btn-primary" id="home">${PRACTICE_STUDENT ? '返回路线' : '返回主页'}</button>
+        <button class="btn btn-primary" id="home">${state.dictCfg.fromCeleste ? '返回路线' : '返回主页'}</button>
       </div>
     </div>`;
 
@@ -5002,7 +5018,7 @@ function renderDictResult(){
     state.screen = 'dictSetup'; render();
   };
   wrap.querySelector('#home').onclick = ()=>{
-    if(PRACTICE_STUDENT){ returnCelestePath(); return; }
+    if(state.dictCfg.fromCeleste){ returnCelestePath(); return; }
     state.hw = null; state.hwSubmitState = null;
     state.screen = 'dashboard'; render();
   };
@@ -5191,6 +5207,25 @@ function needsRecoveryEmail(p){
   return !!p && !p.isGuest && !isRealEmail(p.email);
 }
 
+/* 闯关游戏这类「老师说了算」的开关不能存在学生自己的档案里 ——
+   安全规则是 allow update: if isSelf()，学生自己就能把它打开，
+   以后做成收费项就形同虚设。单独放一个 features 集合：
+   学生只读自己那份，只有老师能写。 */
+const FEAT_COL = 'features';
+
+async function loadMyFeatures(p){
+  if(!p || p.isGuest || !p.uid || !CLOUD_OK) return;
+  try{
+    const d = await dbRetry(()=>db.collection(FEAT_COL).doc(p.uid).get());
+    p.gameOn = !!(d.exists && d.data() && d.data().game);
+  }catch(e){ p.gameOn = false; }   // 读不到就按没开，不打扰学生
+}
+
+async function setStudentFeature(uid, key, on){
+  requireCloud();
+  await dbRetry(()=>db.collection(FEAT_COL).doc(uid).set({ [key]: !!on }, { merge:true }));
+}
+
 async function loadTeacherStudents(){
   state.teacherStudents = [];
   if(!CLOUD_OK){ toast('连不上服务器，无法读取学生数据。'); return; }
@@ -5199,6 +5234,13 @@ async function loadTeacherStudents(){
     state.teacherStudents = snap.docs.map(d=>migrateProfile(d.data()))
       .filter(p=>!isTeacherProfile(p))            // 教师账号不混进学生名单
       .sort((a,b)=>String(a.username).localeCompare(String(b.username)));
+    // 每个人开了哪些功能
+    try{
+      const fs = await dbRetry(()=>db.collection(FEAT_COL).get());
+      const map = {};
+      fs.docs.forEach(d=>{ map[d.id] = d.data() || {}; });
+      state.teacherStudents.forEach(p=>{ p.gameOn = !!(map[p.uid] && map[p.uid].game); });
+    }catch(e){ /* 规则还没发布时读不到，当成都没开 */ }
   }catch(e){
     const code = e && (e.code || e.message);
     toast(String(code).includes('permission')
@@ -5284,6 +5326,9 @@ function renderTeacherList(){
         <span title="认词正确率（选择词义）">👀 ${cRate===null?'—':cRate+'%'}</span>
         <span title="易错词" style="color:var(--orange); font-weight:700;">⚠️ ${st.tricky.length}</span>
       </div>
+      <button class="game-toggle ${p.gameOn?'game-on':''}" data-game="${esc(p.uid||'')}"
+              title="${p.gameOn?'点一下关掉闯关游戏':'点一下给这个学生开闯关游戏'}"
+              ${p.uid?'':'disabled'}>🗺️ ${p.gameOn?'已开':'未开'}</button>
     </div>`;
   }).join('');
 
@@ -5341,6 +5386,29 @@ function renderTeacherList(){
     render();
   };
   wrap.querySelectorAll('.teacher-row').forEach(row=>{ row.onclick = ()=>openStudent(row.dataset.uid); });
+  // 开关要拦住冒泡，否则点一下连带把学生详情页也打开了
+  wrap.querySelectorAll('[data-game]').forEach(btn=>{
+    btn.onclick = async e=>{
+      e.stopPropagation();
+      const uid = btn.dataset.game;
+      const stu = state.teacherStudents.find(x=>x.uid === uid);
+      if(!stu) return;
+      const next = !stu.gameOn;
+      btn.disabled = true;
+      try{
+        await setStudentFeature(uid, 'game', next);
+        stu.gameOn = next;
+        toast(`${stu.username} 的闯关游戏已${next?'开启':'关闭'}`);
+        render();
+      }catch(err){
+        btn.disabled = false;
+        const code = String(err && (err.code || err.message));
+        toast(code.includes('permission')
+          ? '安全规则还没允许老师写 features —— 要先在 Firebase 控制台发布新规则。'
+          : '保存失败：' + code);
+      }
+    };
+  });
   wrap.querySelectorAll('.rank-row').forEach(row=>{ row.onclick = ()=>openStudent(row.dataset.uid); });
   wrap.querySelectorAll('[data-rank]').forEach(b=>{
     b.onclick = ()=>{ state.rankMode = b.dataset.rank; render(); };
@@ -7500,7 +7568,7 @@ function renderMyHw(){
   wrap.querySelector('#mhCode').onclick = promptHomeworkCode;
   const st = wrap.querySelector('#mhStart');
   if(st) st.onclick = ()=>{
-    state.dictCfg = { ...state.dictCfg, scope:'daily', auto:true };
+    state.dictCfg = { ...state.dictCfg, scope:'daily', auto:true, fromCeleste:false };
     state.screen = 'dictSetup'; render();
   };
   return wrap;
@@ -8440,11 +8508,27 @@ let celeste;
 let celesteUnit = null;
 let celesteStudyIndex = 0;
 
+/* 闯关路线原来只给免登录学生玩，进度存 localStorage。
+   现在登录的学生也能玩，进度存进账号（profile.game），换设备不丢，
+   老师端也看得到。两种模式共用同一套渲染代码，差别只在存哪儿。 */
+function gameEnabled(p){
+  return !!PRACTICE_STUDENT || !!(p && p.gameOn);
+}
+function playerName(){
+  if(PRACTICE_STUDENT) return PRACTICE_STUDENT.name;
+  return (state.profile && state.profile.username) || '我';
+}
+function inCeleste(){
+  return typeof state.screen === 'string' && state.screen.indexOf('celeste') === 0;
+}
+
 function readCelestePath(){
   const fresh = { sid:'s1', bi:0, coins:ROUTE_STARTING_COINS, units:{}, owned:['default'], skin:'default',
     outfit:{ ...celesteDefaultOutfit }, ownedExtras:[] };
   try{
-    const saved = JSON.parse(localStorage.getItem(PRACTICE_STUDENT.saveKey));
+    const saved = PRACTICE_STUDENT
+      ? JSON.parse(localStorage.getItem(PRACTICE_STUDENT.saveKey))
+      : (state.profile && state.profile.game) || null;
     const series = SERIES.find(s=>s.id === saved?.sid);
     if(!series?.books[saved.bi] || !Number.isSafeInteger(saved.coins) || saved.coins < 0 ||
        !saved.units || !Array.isArray(saved.owned)) return fresh;
@@ -8454,8 +8538,13 @@ function readCelestePath(){
 }
 
 function saveCelestePath(){
-  try{ localStorage.setItem(PRACTICE_STUDENT.saveKey, JSON.stringify(celeste)); }
-  catch{ toast('当前浏览器无法保存路线进度。'); }
+  if(PRACTICE_STUDENT){
+    try{ localStorage.setItem(PRACTICE_STUDENT.saveKey, JSON.stringify(celeste)); }
+    catch{ toast('当前浏览器无法保存路线进度。'); }
+    return;
+  }
+  // 登录的学生：进度跟着账号走
+  if(state.profile){ state.profile.game = celeste; saveProfile(state.profile); }
 }
 
 function celesteProgress(ui){
@@ -8490,7 +8579,7 @@ function celesteArtwork(slot, item, className=''){
 }
 
 function celesteCharacterName(character){
-  return character.id==='explorer' ? PRACTICE_STUDENT.name : character.name;
+  return character.id==='explorer' ? playerName() : character.name;
 }
 
 function celesteAvatar(){
@@ -8529,7 +8618,7 @@ function renderCelestePath(){
         <button id="celesteShop" class="btn btn-outline">装扮商城</button>
       </div>
       ${celesteAvatar()}
-      <h1>${esc(PRACTICE_STUDENT.name)} 的闯关路线</h1>
+      <h1>${esc(playerName())} 的闯关路线</h1>
       <p>先看闯关秘籍，赢得三星，再挑战小 Boss 和大 Boss。</p>
       <div class="celeste-select">
         <label>词书<select id="celesteSeries">${SERIES.map(s=>
@@ -8538,6 +8627,7 @@ function renderCelestePath(){
           `<option value="${i}" ${i===celeste.bi?'selected':''}>${esc(b.label)}</option>`).join('')}</select></label>
       </div>
       <button class="btn-ghost" id="celesteFree">自由听写</button>
+      ${PRACTICE_STUDENT ? '' : '<button class="btn-ghost" id="celesteHome">← 回词汇主页</button>'}
       <p class="celeste-count">${completed} / ${book.units.length} 个单元已点亮</p>
     </header>
     <ol class="celeste-track">${book.units.map((_,ui)=>{
@@ -8553,11 +8643,17 @@ function renderCelestePath(){
     }).join('')}</ol>`;
   wrap.querySelector('#celesteFree').onclick = ()=>{
     Object.assign(state.dictCfg, { sid:celeste.sid, bi:celeste.bi, ui:Math.max(0,next),
-      scope:'unit', mode:TTS.supported()?'audio':'cn', hint:false });
+      scope:'unit', mode:TTS.supported()?'audio':'cn', hint:false, fromCeleste:true });
     state.screen = 'dictSetup';
     render();
   };
   wrap.querySelector('#celesteShop').onclick = ()=>{ state.screen = 'celesteShop'; render(); };
+  const ch = wrap.querySelector('#celesteHome');
+  if(ch) ch.onclick = ()=>{
+    document.body.classList.remove('celeste-route-background');
+    celeste = null;                       // 离开闯关界面，别让皮肤留在词汇主页上
+    state.screen = 'dashboard'; render();
+  };
   wrap.querySelector('#celesteSeries').onchange = e=>{
     celeste.sid = e.target.value;
     celeste.bi = 0;
@@ -9041,6 +9137,15 @@ function finishCelesteAttempt(d){
   render();
 }
 
+function enterCeleste(){
+  celeste = readCelestePath();
+  routeBossHistory = Array.isArray(celeste.bossHistory) ? celeste.bossHistory.filter(attempt=>
+    typeof attempt?.key==='string' && Number.isInteger(attempt.score) &&
+    attempt.score>=0 && attempt.score<=ROUTE_BOSS_QUESTIONS).slice(-ROUTE_BOSS_HISTORY_SIZE) : [];
+  state.screen = 'celestePath';
+  render();
+}
+
 function returnCelestePath(){
   state.screen = 'celestePath';
   render();
@@ -9113,13 +9218,9 @@ function renderCelesteShop(){
       ? migrateProfile({ ...newGuestProfile(), ...saved, username: PRACTICE_STUDENT.name })
       : { ...newGuestProfile(), username: PRACTICE_STUDENT.name, sid: 's1' };
     if(!state.profile.sid) state.profile.sid = 's1';
-    celeste = readCelestePath();
-    routeBossHistory = Array.isArray(celeste.bossHistory) ? celeste.bossHistory.filter(attempt=>
-      typeof attempt?.key==='string' && Number.isInteger(attempt.score) &&
-      attempt.score>=0 && attempt.score<=ROUTE_BOSS_QUESTIONS).slice(-ROUTE_BOSS_HISTORY_SIZE) : [];
     /* /vip/<名字> 带 #my 进来的，直接落到「我的作业」，不进闯关路线 */
-    state.screen = (location.hash === '#my') ? 'myHw' : 'celestePath';
-    render();
+    if(location.hash === '#my'){ celeste = readCelestePath(); state.screen = 'myHw'; render(); return; }
+    enterCeleste();
     return;
   }
   render();                       // 先画一个"载入中"
