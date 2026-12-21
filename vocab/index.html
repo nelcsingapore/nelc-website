@@ -2103,6 +2103,9 @@ function migrateProfile(p){
     if(p.unitIndex > maxU) p.unitIndex = maxU;
   }
   // 老档案没有 furthest：把当前进度当成「最远到过这里」
+  /* 不管档案里写着什么，一律先关掉。只有 loadMyFeatures 从
+     features/{uid} 读到教师写的那一笔，才会把它打开。 */
+  delete p.gameOn;
   if(!p.furthest || typeof p.furthest !== 'object') p.furthest = {};
   if(p.sid) markFurthest(p, p.sid, p.bookIndex, p.unitIndex);
   Object.keys(p.wordLog).forEach(k=>{
@@ -2577,10 +2580,12 @@ async function saveProfile(p){
   /* 免登录学生没有账号，但记录不能每次刷新就清零 ——
      不然错词永远排不进复习队列。存在这台设备上。 */
   if(PRACTICE_STUDENT){
-    try{ localStorage.setItem(PRACTICE_STUDENT.profileKey, JSON.stringify(p)); }catch(e){}
+    const copy = { ...p }; delete copy.gameOn;   // 本地存储同理，学生能直接改
+    try{ localStorage.setItem(PRACTICE_STUDENT.profileKey, JSON.stringify(copy)); }catch(e){}
     return;
   }
   if(p.isGuest){
+    delete p.gameOn;                              // 访客没有账号，不可能被老师开通
     // 访客不碰云端，写 localStorage；无痕模式下会失败，提醒一次就够了
     if(!saveGuestProfile(p) && !guestStorageWarned){
       guestStorageWarned = true;
@@ -2594,6 +2599,11 @@ async function saveProfile(p){
     // 换台设备登录会带着这个标记回来，显示一个莫名其妙的横幅。
     const payload = { ...p };
     delete payload.offlineOnly;
+    /* gameOn 只是内存里的一份副本，真正说了算的是 features/{uid}，
+       那个集合的规则是 allow write: if isTeacher()。
+       要是跟着档案写进 users，学生改自己的文档就能把游戏打开 ——
+       users 的 update 规则是 isSelf()，拦不住。 */
+    delete payload.gameOn;
     await dbRetry(()=>db.collection('users').doc(p.uid).set(payload));
     // 掉线期间存的本地副本已经传上去了，可以清掉
     if(p.offlineOnly){ p.offlineOnly = false; clearOffline(p.uid); toast('数据库恢复了，本地进度已同步到云端。'); }
@@ -5214,7 +5224,8 @@ function needsRecoveryEmail(p){
 const FEAT_COL = 'features';
 
 async function loadMyFeatures(p){
-  if(!p || p.isGuest || !p.uid || !CLOUD_OK) return;
+  p.gameOn = false;
+  if(!p || p.isGuest || p.uid === 'guest' || !p.uid || !CLOUD_OK) return;
   try{
     const d = await dbRetry(()=>db.collection(FEAT_COL).doc(p.uid).get());
     p.gameOn = !!(d.exists && d.data() && d.data().game);
